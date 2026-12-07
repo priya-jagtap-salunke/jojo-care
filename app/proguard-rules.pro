@@ -1,0 +1,1 @@
+-keep class in.jojocare.app.data.** { *; }

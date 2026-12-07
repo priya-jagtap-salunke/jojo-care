@@ -1,0 +1,14 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: jojo
+      POSTGRES_PASSWORD: jojo
+      POSTGRES_DB: jojocare
+    ports:
+      - "5432:5432"
+    volumes:
+      - jojo_pg:/var/lib/postgresql/data
+
+volumes:
+  jojo_pg:
