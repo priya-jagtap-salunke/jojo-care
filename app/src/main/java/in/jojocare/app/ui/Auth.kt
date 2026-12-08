@@ -1,4 +1,4 @@
-package in.jojocare.app.ui
+package `in`.jojocare.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,20 +22,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import in.jojocare.app.data.RegisterBody
+import `in`.jojocare.app.data.RegisterBody
 import kotlinx.coroutines.launch
 
 @Composable
 fun AuthApp() {
+    val app = LocalApp.current
     var screen by remember { mutableStateOf("landing") }
     when (screen) {
         "admin" -> PasswordLogin("Admin sign in", "Work email", onBack = { screen = "landing" }) { email, password ->
-            LocalApp.current.repo.adminLogin(email, password)
+            app.repo.adminLogin(email, password)
         }
         "client" -> PasswordLogin("Parent sign in", "Email", onBack = { screen = "landing" }, extra = {
             TextButton(onClick = { screen = "register" }) { Text("Create a parent account") }
             TextButton(onClick = { screen = "reset" }) { Text("Forgot password") }
-        }) { email, password -> LocalApp.current.repo.clientLogin(email, password) }
+        }) { email, password -> app.repo.clientLogin(email, password) }
         "register" -> RegisterScreen(onBack = { screen = "client" })
         "reset" -> ResetScreen(onBack = { screen = "client" })
         "employee" -> EmployeeOtp(onBack = { screen = "landing" })
@@ -47,12 +48,21 @@ fun AuthApp() {
 @Composable
 private fun Landing(onAdmin: () -> Unit, onClient: () -> Unit, onEmployee: () -> Unit, onServer: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("JOJO", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
-        Text("Where motherhood meets tender care", style = MaterialTheme.typography.titleLarge)
-        Text("Trusted baby care and postnatal support at home in Chhatrapati Sambhajinagar. Choose a service, meet a caregiver, then care begins only after you confirm.")
-        Spacer(Modifier.height(8.dp))
-        listOf("1  Choose the care you need", "2  Review caregiver profiles", "3  Talk before you decide", "4  Care starts at home").forEach {
-            SoftCard { Text(it, style = MaterialTheme.typography.titleMedium) }
+        JojoLogo()
+        Text("Hire care with confidence", style = MaterialTheme.typography.headlineMedium)
+        Text("Choose a service, review caregiver profiles, talk before you decide, then care starts at home. JOJO tracks attendance and pays the caregiver, so the family does not have to.")
+        Text("Verified caregivers  ·  Trained for the role  ·  Backup if someone cannot come")
+        Spacer(Modifier.height(4.dp))
+        listOf(
+            "1" to "Choose a service" to "Day, live-in, instant visit, japa, or governess.",
+            "2" to "Review profiles" to "We share caregivers who match your home and hours.",
+            "3" to "Talk first" to "Speak with the person before anyone starts.",
+            "4" to "Care starts" to "After you confirm, check-in, photos, and pay stay in the app.",
+        ).forEach { (step, detail) ->
+            SoftCard {
+                Text("${step.first}   ${step.second}", style = MaterialTheme.typography.titleMedium)
+                Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         Button(onClick = onClient, modifier = Modifier.fillMaxWidth()) { Text("I'm a parent") }
         OutlinedButton(onClick = onEmployee, modifier = Modifier.fillMaxWidth()) { Text("I'm a caregiver") }
@@ -67,7 +77,7 @@ private fun PasswordLogin(
     emailLabel: String,
     onBack: () -> Unit,
     extra: @Composable () -> Unit = {},
-    login: suspend (String, String) -> in.jojocare.app.data.AuthResponse,
+    login: suspend (String, String) -> `in`.jojocare.app.data.AuthResponse,
 ) {
     val app = LocalApp.current
     val scope = rememberCoroutineScope()

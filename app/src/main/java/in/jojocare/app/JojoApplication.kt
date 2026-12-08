@@ -1,4 +1,4 @@
-package in.jojocare.app
+package `in`.jojocare.app
 
 import android.app.Application
 import android.app.NotificationChannel
@@ -7,9 +7,9 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import coil.ImageLoader
-import in.jojocare.app.data.ApiClient
-import in.jojocare.app.data.Repository
-import in.jojocare.app.data.SessionStore
+import `in`.jojocare.app.data.ApiClient
+import `in`.jojocare.app.data.Repository
+import `in`.jojocare.app.data.SessionStore
 
 class AppGraph(context: android.content.Context) {
     val session = SessionStore(context)

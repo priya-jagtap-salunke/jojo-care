@@ -1,4 +1,4 @@
-package in.jojocare.app.ui
+package `in`.jojocare.app.ui
 
 import android.content.Intent
 import android.net.Uri
@@ -39,16 +39,16 @@ import androidx.compose.ui.unit.dp
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
-import in.jojocare.app.util.awaitTask
-import in.jojocare.app.data.BabyWrite
-import in.jojocare.app.data.BookingWrite
-import in.jojocare.app.data.ClientSelfUpdate
-import in.jojocare.app.data.PlanDto
-import in.jojocare.app.data.ServiceDto
-import in.jojocare.app.util.clock
-import in.jojocare.app.util.money
-import in.jojocare.app.util.stamp
-import in.jojocare.app.util.unitLabel
+import `in`.jojocare.app.util.awaitTask
+import `in`.jojocare.app.data.BabyWrite
+import `in`.jojocare.app.data.BookingWrite
+import `in`.jojocare.app.data.ClientSelfUpdate
+import `in`.jojocare.app.data.PlanDto
+import `in`.jojocare.app.data.ServiceDto
+import `in`.jojocare.app.util.clock
+import `in`.jojocare.app.util.money
+import `in`.jojocare.app.util.stamp
+import `in`.jojocare.app.util.unitLabel
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,9 +61,15 @@ fun ClientApp() {
     var bookingId by remember { mutableStateOf<String?>(null) }
     Scaffold(bottomBar = {
         if (service == null && bookingId == null && plan == null) {
-            NavigationBar {
-                listOf("home" to Icons.Outlined.Home, "care" to Icons.Outlined.Spa, "bookings" to Icons.Outlined.CalendarMonth, "support" to Icons.Outlined.SupportAgent, "account" to Icons.Outlined.AccountCircle).forEach { (id, icon) ->
-                    NavigationBarItem(selected = tab == id, onClick = { tab = id }, icon = { Icon(icon, null) }, label = { Text(id.replaceFirstChar { it.uppercase() }) })
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                listOf(
+                    Triple("home", Icons.Outlined.Home, "Home"),
+                    Triple("care", Icons.Outlined.Spa, "Care"),
+                    Triple("bookings", Icons.Outlined.CalendarMonth, "Bookings"),
+                    Triple("support", Icons.Outlined.SupportAgent, "Help"),
+                    Triple("account", Icons.Outlined.AccountCircle, "Account"),
+                ).forEach { (id, icon, label) ->
+                    NavigationBarItem(selected = tab == id, onClick = { tab = id }, icon = { Icon(icon, null) }, label = { Text(label) })
                 }
             }
         }
@@ -86,14 +92,21 @@ private fun ClientHome(padding: androidx.compose.foundation.layout.PaddingValues
     val app = LocalApp.current
     Load(key = "client-home", loader = { app.repo.clientDashboard() }) { data, refresh ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            JojoLogo(compact = true)
             Text("Hello, ${data.profile.fullName.substringBefore(' ')}", style = MaterialTheme.typography.headlineMedium)
-            Text(data.profile.phone ?: "", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Your care, attendance, and payments stay in one place.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val booking = data.booking
             SoftCard {
-                Text(data.booking?.serviceName ?: "No active care yet", style = MaterialTheme.typography.titleLarge)
-                Text(data.booking?.let { "${it.planName} · ${it.shiftStart}–${it.shiftEnd}" } ?: "Browse care and send a request.")
-                data.booking?.assignedEmployeeName?.let { Text("Caregiver: $it") }
-                data.booking?.let { StatusChip(it.status) }
-                if (data.booking == null) Button(onClick = onCare) { Text("Choose care") }
+                Text(booking?.serviceName ?: "No care booked yet", style = MaterialTheme.typography.titleLarge)
+                if (booking == null) {
+                    Text("Choose day, live-in, an instant visit, japa, or a governess. Profiles come next, and care starts only after you confirm.")
+                    Button(onClick = onCare, modifier = Modifier.fillMaxWidth()) { Text("Choose a service") }
+                } else {
+                    Text("${booking.planName} · ${booking.shiftStart}–${booking.shiftEnd}")
+                    booking.assignedEmployeeName?.let { Text("Caregiver: $it") }
+                    StatusChip(booking.status)
+                    HireSteps(booking.status)
+                }
             }
             data.todayAttendance?.let { att ->
                 SoftCard {
@@ -109,7 +122,7 @@ private fun ClientHome(padding: androidx.compose.foundation.layout.PaddingValues
             if (data.invoices.isNotEmpty()) {
                 SoftCard {
                     Text("Payments", style = MaterialTheme.typography.titleMedium)
-                    data.invoices.take(3).forEach { Text("${it.description} · ${money(it.amountPaise)} · ${it.status}") }
+                    data.invoices.take(3).forEach { Text("${it.description} · ${money(it.amountPaise)} · ${friendlyStatus(it.status)}") }
                 }
             }
             TextButton(onClick = refresh) { Text("Refresh") }
@@ -123,6 +136,7 @@ private fun CareList(padding: androidx.compose.foundation.layout.PaddingValues, 
     Load(key = "services", loader = { app.repo.services() }) { items, _ ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Choose your care", style = MaterialTheme.typography.headlineMedium)
+            Text("Same path for every service: pick a plan, review profiles, talk, then confirm.")
             items.forEach { service ->
                 SoftCard {
                     Text(service.name, style = MaterialTheme.typography.titleLarge)
@@ -130,7 +144,7 @@ private fun CareList(padding: androidx.compose.foundation.layout.PaddingValues, 
                     Text(service.description, maxLines = 3)
                     val price = service.plans.firstOrNull()
                     if (price != null) Text("${money(price.pricePaise)} / ${unitLabel(price.billingUnit)}", style = MaterialTheme.typography.titleMedium)
-                    Button(onClick = { onOpen(service) }) { Text("View") }
+                    Button(onClick = { onOpen(service) }, modifier = Modifier.fillMaxWidth()) { Text("View plans") }
                 }
             }
         }
@@ -154,7 +168,7 @@ private fun ServiceDetail(service: ServiceDto, padding: androidx.compose.foundat
                 Button(onClick = { onPlan(plan) }) { Text("Request this plan") }
             }
         }
-        Text("Prices are set by JOJO CARE and can change. You will see the amount again before the booking is confirmed.")
+        Text("You pay JOJO, and JOJO pays the caregiver. The amount is shown again before the booking is confirmed. Prices can change before you send the request.")
         TextButton(onClick = onBack) { Text("Back") }
     }
 }
@@ -180,6 +194,7 @@ private fun BookForm(service: ServiceDto, plan: PlanDto, padding: androidx.compo
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Request ${service.name}", style = MaterialTheme.typography.headlineMedium)
         Text("${plan.name} · ${money(plan.pricePaise)} / ${unitLabel(plan.billingUnit)}")
+        Text("Tell us the home, the hours, and the baby. We then share caregiver profiles. Nothing starts until you have talked and confirmed.")
         Field("Home address", address, { address = it })
         Field("City", city, { city = it })
         Field("PIN code", pin, { pin = it })
@@ -242,6 +257,19 @@ private fun BookingDetail(id: String, padding: androidx.compose.foundation.layou
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(booking.serviceName, style = MaterialTheme.typography.headlineMedium)
             StatusChip(booking.status)
+            HireSteps(booking.status)
+            Text(
+                when (booking.status) {
+                    "REQUESTED" -> "We have your request. Caregiver profiles are the next step."
+                    "PROFILES_SHARED" -> "Read each profile, then shortlist the person you want to talk to."
+                    "INTERVIEW" -> "Your shortlist is saved. JOJO will arrange the conversation before care starts."
+                    "CONFIRMED" -> "This caregiver is confirmed. Care begins on the start date."
+                    "ACTIVE" -> "Care is underway. Today’s photo and time appear on Home."
+                    "REPLACEMENT_REQUESTED" -> "We are finding another caregiver. The current one stays until we confirm a change."
+                    else -> "JOJO keeps attendance and pays the caregiver for this booking."
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Info("Plan", "${booking.planName} · ${money(booking.pricePaise)}")
             Info("When", "${booking.startDate} to ${booking.endDate}, ${booking.shiftStart}–${booking.shiftEnd}")
             Info("Address", booking.address)
@@ -250,13 +278,16 @@ private fun BookingDetail(id: String, padding: androidx.compose.foundation.layou
             Info("Payment", booking.paymentStatus)
             if (booking.candidates.isNotEmpty()) {
                 Text("Caregiver profiles", style = MaterialTheme.typography.titleMedium)
+                Text("Shortlist one person to talk to. You can still ask for someone else before care is confirmed.")
                 booking.candidates.forEach { card ->
                     SoftCard {
                         Text(card.fullName, style = MaterialTheme.typography.titleMedium)
                         Text("${card.designation} · ${card.experienceYears} years · ${card.languages}")
                         Text(card.bio)
                         StatusChip(card.verificationStatus)
-                        Button(onClick = { scope.launch { runCatching { app.repo.prefer(id, card.id) }; refresh() } }) { Text("I prefer ${card.fullName.substringBefore(' ')}") }
+                        Button(onClick = { scope.launch { runCatching { app.repo.prefer(id, card.id) }; refresh() } }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Talk to ${card.fullName.substringBefore(' ')}")
+                        }
                     }
                 }
             }
@@ -309,7 +340,7 @@ fun SupportPane(padding: androidx.compose.foundation.layout.PaddingValues, paren
 private fun ClientAccount(padding: androidx.compose.foundation.layout.PaddingValues) {
     val app = LocalApp.current
     val scope = rememberCoroutineScope()
-    val session by app.session.current.collectAsStateSafe()
+    val session by app.session.current.collectAsStateWithLifecycle()
     Load(key = "account", loader = { app.repo.clientDashboard() }) { data, _ ->
         var name by remember(data.profile.id) { mutableStateOf(data.profile.fullName) }
         var address by remember(data.profile.id) { mutableStateOf(data.profile.address) }
@@ -372,7 +403,3 @@ fun PasswordChange() {
     }) { Text("Change password") }
     if (message.isNotBlank()) Text(message)
 }
-
-@Composable
-private fun kotlinx.coroutines.flow.StateFlow<in.jojocare.app.data.UserSession?>.collectAsStateSafe() =
-    collectAsStateWithLifecycle()

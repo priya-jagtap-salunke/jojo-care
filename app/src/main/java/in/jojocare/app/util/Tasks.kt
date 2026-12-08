@@ -1,4 +1,4 @@
-package in.jojocare.app.util
+package `in`.jojocare.app.util
 
 import android.content.Context
 import androidx.core.content.ContextCompat

@@ -1,4 +1,4 @@
-package in.jojocare.backend
+package `in`.jojocare.backend
 
 import at.favre.lib.crypto.bcrypt.BCrypt
 import com.auth0.jwt.JWT

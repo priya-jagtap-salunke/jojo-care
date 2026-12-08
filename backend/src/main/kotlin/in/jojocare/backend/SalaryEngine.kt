@@ -1,4 +1,4 @@
-package in.jojocare.backend
+package `in`.jojocare.backend
 
 data class SalaryPolicyInput(
     val salaryType: String,

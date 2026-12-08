@@ -1,4 +1,4 @@
-package in.jojocare.backend
+package `in`.jojocare.backend
 
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.and
@@ -75,23 +75,26 @@ fun requestOtp(phoneRaw: String, purpose: String, role: String): OtpResponse = d
     }
     val user = Users.select { (Users.phone eq phone) and (Users.role eq role) }.singleOrNull()
     val message = "If this mobile number is registered, an OTP has been sent."
-    if (user == null || user[Users.status] != "ACTIVE") return@dbTx OtpResponse(message)
-    val code = Tokens.otpCode()
-    OtpCodes.update({ (OtpCodes.phone eq phone) and (OtpCodes.purpose eq purpose) and (OtpCodes.consumed eq false) }) {
-        it[consumed] = true
+    if (user == null || user[Users.status] != "ACTIVE") {
+        OtpResponse(message)
+    } else {
+        val code = Tokens.otpCode()
+        OtpCodes.update({ (OtpCodes.phone eq phone) and (OtpCodes.purpose eq purpose) and (OtpCodes.consumed eq false) }) {
+            it[consumed] = true
+        }
+        OtpCodes.insert {
+            it[id] = newId()
+            it[OtpCodes.phone] = phone
+            it[OtpCodes.purpose] = purpose
+            it[codeHash] = Tokens.otpHash(code)
+            it[expiresAt] = epochMs() + 5 * 60 * 1000
+            it[attempts] = 0
+            it[consumed] = false
+            it[createdAt] = epochMs()
+        }
+        if (AppConfig.devReturnOtp) println("DEV OTP for $phone ($purpose): $code")
+        OtpResponse(message, devOtp = if (AppConfig.devReturnOtp) code else null)
     }
-    OtpCodes.insert {
-        it[id] = newId()
-        it[OtpCodes.phone] = phone
-        it[OtpCodes.purpose] = purpose
-        it[codeHash] = Tokens.otpHash(code)
-        it[expiresAt] = epochMs() + 5 * 60 * 1000
-        it[attempts] = 0
-        it[consumed] = false
-        it[createdAt] = epochMs()
-    }
-    if (AppConfig.devReturnOtp) println("DEV OTP for $phone ($purpose): $code")
-    OtpResponse(message, devOtp = if (AppConfig.devReturnOtp) code else null)
 }
 
 fun verifyEmployeeOtp(phoneRaw: String, code: String): AuthResponse {

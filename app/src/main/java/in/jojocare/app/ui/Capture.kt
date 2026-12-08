@@ -1,4 +1,4 @@
-package in.jojocare.app.ui
+package `in`.jojocare.app.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -46,13 +46,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
-import in.jojocare.app.ShiftSessionService
-import in.jojocare.app.WorkClock
-import in.jojocare.app.data.ScheduleItem
-import in.jojocare.app.data.SessionBody
-import in.jojocare.app.util.awaitFuture
-import in.jojocare.app.util.awaitTask
-import in.jojocare.app.util.metersBetween
+import `in`.jojocare.app.ShiftSessionService
+import `in`.jojocare.app.WorkClock
+import `in`.jojocare.app.data.ScheduleItem
+import `in`.jojocare.app.data.SessionBody
+import `in`.jojocare.app.util.awaitFuture
+import `in`.jojocare.app.util.awaitTask
+import `in`.jojocare.app.util.metersBetween
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId

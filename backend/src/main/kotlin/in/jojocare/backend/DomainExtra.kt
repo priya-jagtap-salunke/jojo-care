@@ -1,7 +1,8 @@
-package in.jojocare.backend
+package `in`.jojocare.backend
 
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.and
+import org.jetbrains.exposed.sql.or
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.select
 import org.jetbrains.exposed.sql.update
@@ -330,7 +331,7 @@ fun saveWorkSession(employeeId: String, body: SessionBody, source: String, note:
         it[endedAt] = body.endedAt
         it[jojoForegroundSeconds] = body.jojoForegroundSeconds.coerceIn(0, span)
         it[deviceActiveSeconds] = body.deviceActiveSeconds.coerceIn(0, span)
-        it[WorkSessions.source] = source
+        it[WorkSessions.recordedSource] = source
         it[WorkSessions.note] = note.take(300)
         it[createdAt] = epochMs()
     }
@@ -349,7 +350,7 @@ fun monitoringRows(): MonitoringList = dbTx {
             endedAt = it[WorkSessions.endedAt],
             jojoForegroundSeconds = it[WorkSessions.jojoForegroundSeconds],
             deviceActiveSeconds = it[WorkSessions.deviceActiveSeconds],
-            source = it[WorkSessions.source],
+            source = it[WorkSessions.recordedSource],
             note = it[WorkSessions.note],
         )
     }

@@ -1,4 +1,4 @@
-package in.jojocare.app
+package `in`.jojocare.app
 
 import android.app.Service
 import android.content.Intent

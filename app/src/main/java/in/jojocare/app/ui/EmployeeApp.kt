@@ -1,4 +1,4 @@
-package in.jojocare.app.ui
+package `in`.jojocare.app.ui
 
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
@@ -33,11 +33,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import in.jojocare.app.data.EmployeeSelfUpdate
-import in.jojocare.app.data.LeaveWrite
-import in.jojocare.app.data.ScheduleItem
-import in.jojocare.app.util.clock
-import in.jojocare.app.util.money
+import `in`.jojocare.app.data.EmployeeSelfUpdate
+import `in`.jojocare.app.data.LeaveWrite
+import `in`.jojocare.app.data.ScheduleItem
+import `in`.jojocare.app.util.clock
+import `in`.jojocare.app.util.money
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,15 +51,15 @@ fun EmployeeApp() {
         return
     }
     Scaffold(bottomBar = {
-        NavigationBar {
+        NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
             listOf(
-                "today" to Icons.Outlined.Today,
-                "schedule" to Icons.Outlined.CalendarMonth,
-                "salary" to Icons.Outlined.Payments,
-                "alerts" to Icons.Outlined.Notifications,
-                "account" to Icons.Outlined.AccountCircle,
-            ).forEach { (id, icon) ->
-                NavigationBarItem(selected = tab == id, onClick = { tab = id }, icon = { Icon(icon, null) }, label = { Text(id.replaceFirstChar { it.uppercase() }) })
+                Triple("today", Icons.Outlined.Today, "Today"),
+                Triple("schedule", Icons.Outlined.CalendarMonth, "Week"),
+                Triple("salary", Icons.Outlined.Payments, "Pay"),
+                Triple("alerts", Icons.Outlined.Notifications, "Alerts"),
+                Triple("account", Icons.Outlined.AccountCircle, "Account"),
+            ).forEach { (id, icon, label) ->
+                NavigationBarItem(selected = tab == id, onClick = { tab = id }, icon = { Icon(icon, null) }, label = { Text(label) })
             }
         }
     }) { padding ->
@@ -79,8 +79,10 @@ private fun TodayPane(padding: androidx.compose.foundation.layout.PaddingValues,
     val context = LocalContext.current
     Load(key = "today", loader = { app.repo.employeeDashboard() }) { data, _ ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            JojoLogo(compact = true)
             Text("Today", style = MaterialTheme.typography.headlineMedium)
             Text(data.profile.fullName)
+            Text("Check in with a live photo when you reach the home. JOJO records the time and pays from these visits.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!data.monitoringConsented) Text("Screen-time monitoring is off. You can still check in. Turn it on from Account if you agree to the policy.")
             if (data.today.isEmpty()) Text("No family is assigned for today.")
             data.today.forEach { item ->
@@ -129,7 +131,8 @@ private fun SalaryPane(padding: androidx.compose.foundation.layout.PaddingValues
     val scope = rememberCoroutineScope()
     Load(key = "salary", loader = { app.repo.salary() }) { data, _ ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Salary", style = MaterialTheme.typography.headlineMedium)
+            Text("Pay", style = MaterialTheme.typography.headlineMedium)
+            Text("Families pay JOJO. JOJO pays you, including any advance an admin records. You do not collect salary at the home.")
             Text("${data.policy.name} · ${data.policy.salaryType}")
             data.currentEstimate?.let {
                 SoftCard {
@@ -200,7 +203,7 @@ private fun EmployeeAccount(padding: androidx.compose.foundation.layout.PaddingV
             LeaveForm()
             MonitoringPane(data.monitoringConsented) { refresh() }
             TextButton(onClick = {
-                context.stopService(Intent(context, in.jojocare.app.ShiftSessionService::class.java))
+                context.stopService(Intent(context, `in`.jojocare.app.ShiftSessionService::class.java))
                 scope.launch { runCatching { app.repo.logout() }; app.session.clear() }
             }) { Text("Sign out") }
             if (message.isNotBlank()) Text(message)

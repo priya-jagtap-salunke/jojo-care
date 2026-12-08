@@ -1,18 +1,23 @@
-package in.jojocare.app.ui
+package `in`.jojocare.app.ui
 
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -32,11 +37,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
+import `in`.jojocare.app.R
 import java.io.File
+
+@Composable
+fun JojoLogo(modifier: Modifier = Modifier, compact: Boolean = false) {
+    Image(
+        painter = painterResource(R.drawable.jojo_logo),
+        contentDescription = "JOJO, where motherhood meets tender care",
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (compact) Modifier.height(112.dp) else Modifier)
+            .clip(RoundedCornerShape(20.dp)),
+        contentScale = if (compact) ContentScale.Crop else ContentScale.FillWidth,
+    )
+}
 
 sealed interface UiState<out T> {
     data object Loading : UiState<Nothing>
@@ -69,7 +89,7 @@ fun <T> Load(key: Any?, loader: suspend () -> T, content: @Composable (T, () -> 
 fun StatusChip(status: String) {
     val color = statusColor(status)
     Text(
-        status.replace('_', ' '),
+        friendlyStatus(status),
         color = color,
         style = MaterialTheme.typography.labelLarge,
         modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp),
@@ -93,9 +113,43 @@ fun Info(label: String, value: String?) {
 @Composable
 fun SoftCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).padding(16.dp),
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         content = content,
     )
+}
+
+@Composable
+fun HireSteps(status: String, modifier: Modifier = Modifier) {
+    val order = listOf("REQUESTED", "PROFILES_SHARED", "INTERVIEW", "CONFIRMED", "ACTIVE")
+    val labels = listOf("Request", "Profiles", "Talk", "Confirm", "Starts")
+    val index = when (status) {
+        "REPLACEMENT_REQUESTED" -> 4
+        else -> order.indexOf(status)
+    }
+    if (index < 0) return
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        labels.forEachIndexed { i, label ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                Box(
+                    Modifier
+                        .size(12.dp)
+                        .clip(CircleShape)
+                        .background(if (i <= index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                )
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (i <= index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }
 
 @Composable

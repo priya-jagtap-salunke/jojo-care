@@ -1,4 +1,4 @@
-package in.jojocare.app
+package `in`.jojocare.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,12 +16,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import in.jojocare.app.ui.AdminApp
-import in.jojocare.app.ui.AuthApp
-import in.jojocare.app.ui.ClientApp
-import in.jojocare.app.ui.EmployeeApp
-import in.jojocare.app.ui.JojoTheme
-import in.jojocare.app.ui.LocalApp
+import `in`.jojocare.app.ui.AdminApp
+import `in`.jojocare.app.ui.AuthApp
+import `in`.jojocare.app.ui.ClientApp
+import `in`.jojocare.app.ui.EmployeeApp
+import `in`.jojocare.app.ui.JojoTheme
+import `in`.jojocare.app.ui.LocalApp
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

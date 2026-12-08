@@ -1,4 +1,4 @@
-package in.jojocare.app.ui
+package `in`.jojocare.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,18 +35,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import in.jojocare.app.data.AdjustmentWrite
-import in.jojocare.app.data.ClientWrite
-import in.jojocare.app.data.CorrectBody
-import in.jojocare.app.data.EmployeeWrite
-import in.jojocare.app.data.PaymentWrite
-import in.jojocare.app.data.PlanWrite
-import in.jojocare.app.data.ServiceWrite
-import in.jojocare.app.data.VerifyBody
-import in.jojocare.app.util.clock
-import in.jojocare.app.util.money
-import in.jojocare.app.util.minutes
-import in.jojocare.app.util.rupeesToPaise
+import `in`.jojocare.app.data.AdjustmentWrite
+import `in`.jojocare.app.data.ClientWrite
+import `in`.jojocare.app.data.CorrectBody
+import `in`.jojocare.app.data.EmployeeWrite
+import `in`.jojocare.app.data.PaymentWrite
+import `in`.jojocare.app.data.PlanWrite
+import `in`.jojocare.app.data.ServiceWrite
+import `in`.jojocare.app.data.VerifyBody
+import `in`.jojocare.app.util.clock
+import `in`.jojocare.app.util.money
+import `in`.jojocare.app.util.minutes
+import `in`.jojocare.app.util.rupeesToPaise
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -67,7 +67,7 @@ fun AdminApp() {
         drawerState = drawer,
         drawerContent = {
             ModalDrawerSheet {
-                Text("JOJO CARE", modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge)
+                JojoLogo(modifier = Modifier.padding(16.dp), compact = true)
                 items.forEach { (key, label) ->
                     NavigationDrawerItem(label = { Text(label) }, selected = screen == key, onClick = {
                         screen = key
@@ -80,9 +80,17 @@ fun AdminApp() {
         },
     ) {
         Scaffold(topBar = {
-            TopAppBar(title = { Text(items.firstOrNull { it.first == screen }?.second ?: "Admin") }, navigationIcon = {
-                IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Outlined.Menu, "Menu") }
-            })
+            TopAppBar(
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                title = { Text(items.firstOrNull { it.first == screen }?.second ?: "Admin") },
+                navigationIcon = {
+                    IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Outlined.Menu, "Menu") }
+                },
+            )
         }) { padding ->
             when (screen) {
                 "clients" -> if (selected == null) PeopleList(padding, true, { selected = it }, { selected = "new" }) else ClientForm(padding, selected.takeIf { it != "new" }) { selected = null }

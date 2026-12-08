@@ -1,4 +1,4 @@
-package in.jojocare.backend
+package `in`.jojocare.backend
 
 import org.jetbrains.exposed.sql.Table
 
@@ -392,7 +392,7 @@ object WorkSessions : Table("work_sessions") {
     val endedAt = long("ended_at")
     val jojoForegroundSeconds = integer("jojo_foreground_seconds")
     val deviceActiveSeconds = integer("device_active_seconds")
-    val source = varchar("source", 20)
+    val recordedSource = varchar("source", 20)
     val note = varchar("note", 300)
     val createdAt = long("created_at")
     override val primaryKey = PrimaryKey(id)

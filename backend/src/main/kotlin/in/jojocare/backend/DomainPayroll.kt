@@ -1,5 +1,6 @@
-package in.jojocare.backend
+package `in`.jojocare.backend
 
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.deleteWhere
 import org.jetbrains.exposed.sql.insert

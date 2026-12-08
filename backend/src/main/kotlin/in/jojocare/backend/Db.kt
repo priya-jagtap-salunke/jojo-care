@@ -1,9 +1,11 @@
-package in.jojocare.backend
+package `in`.jojocare.backend
 
 import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.ResultRow
 import org.jetbrains.exposed.sql.SchemaUtils
 import org.jetbrains.exposed.sql.SortOrder
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.greater
+import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.select
 import org.jetbrains.exposed.sql.transactions.TransactionManager
@@ -21,7 +23,7 @@ private val tables = arrayOf(
     RefreshTokens, LoginAttempts, Consents, WorkSessions, PasswordResets, Counters,
 )
 
-inline fun <T> dbTx(block: () -> T): T {
+fun <T> dbTx(block: () -> T): T {
     if (TransactionManager.currentOrNull() != null) return block()
     return transaction { block() }
 }

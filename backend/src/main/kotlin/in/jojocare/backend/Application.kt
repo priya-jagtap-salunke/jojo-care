@@ -1,4 +1,4 @@
-package in.jojocare.backend
+package `in`.jojocare.backend
 
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -12,6 +12,7 @@ import io.ktor.server.application.install
 import io.ktor.server.auth.Authentication
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.jwt.JWTPrincipal
+import io.ktor.server.auth.jwt.jwt
 import io.ktor.server.auth.principal
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
@@ -31,6 +32,7 @@ import io.ktor.server.routing.put
 import io.ktor.server.routing.routing
 import io.ktor.http.content.PartData
 import io.ktor.http.content.forEachPart
+import io.ktor.utils.io.core.readBytes
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.sql.select
 import org.slf4j.event.Level
@@ -92,7 +94,7 @@ suspend fun ApplicationCall.upload(): Pair<Map<String, String>, ByteArray> {
     receiveMultipart().forEachPart { part ->
         when (part) {
             is PartData.FormItem -> fields[part.name ?: ""] = part.value
-            is PartData.FileItem -> if (bytes == null) bytes = part.provider().use { it.readBytes() }
+            is PartData.FileItem -> if (bytes == null) bytes = part.provider().readBytes()
             else -> Unit
         }
         part.dispose()

@@ -1,4 +1,4 @@
-package in.jojocare.backend
+package `in`.jojocare.backend
 
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.and
@@ -203,7 +203,7 @@ fun setBookingStatus(actorId: String, bookingId: String, status: String, note: S
         if (status == "CANCELLED") it[cancelReason] = note.trim().take(1000)
     }
     if (status == "CANCELLED" || status == "COMPLETED") {
-        Assignments.update({ (Assignments.bookingId eq bookingId) and (Assignments.status eq "ACTIVE") }) { it[status] = "ENDED" }
+        Assignments.update({ (Assignments.bookingId eq bookingId) and (Assignments.status eq "ACTIVE") }) { it[Assignments.status] = "ENDED" }
         if (status == "CANCELLED") {
             Invoices.select { Invoices.bookingId eq bookingId }.forEach { inv ->
                 val paid = paidPaise(inv[Invoices.id])
