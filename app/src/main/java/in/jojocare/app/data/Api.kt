@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
@@ -61,16 +63,19 @@ class SessionStore(private val context: Context) {
     }
 
     suspend fun signIn(auth: AuthResponse) {
-        context.dataStore.edit {
-            it[Keys.access] = auth.accessToken
-            it[Keys.refresh] = auth.refreshToken
-            it[Keys.role] = auth.role
-            it[Keys.id] = auth.userId
-            it[Keys.name] = auth.name
+        val signedIn = UserSession(auth.accessToken, auth.refreshToken, auth.role, auth.userId, auth.name)
+        TokenHolder.access = signedIn.access
+        TokenHolder.refresh = signedIn.refresh
+        current.value = signedIn
+        withContext(NonCancellable) {
+            context.dataStore.edit {
+                it[Keys.access] = auth.accessToken
+                it[Keys.refresh] = auth.refreshToken
+                it[Keys.role] = auth.role
+                it[Keys.id] = auth.userId
+                it[Keys.name] = auth.name
+            }
         }
-        current.value = UserSession(auth.accessToken, auth.refreshToken, auth.role, auth.userId, auth.name)
-        TokenHolder.access = auth.accessToken
-        TokenHolder.refresh = auth.refreshToken
     }
 
     suspend fun setBaseUrl(url: String) {

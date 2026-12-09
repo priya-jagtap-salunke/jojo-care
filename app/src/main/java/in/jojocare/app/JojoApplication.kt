@@ -10,8 +10,12 @@ import coil.ImageLoader
 import `in`.jojocare.app.data.ApiClient
 import `in`.jojocare.app.data.Repository
 import `in`.jojocare.app.data.SessionStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 class AppGraph(context: android.content.Context) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val session = SessionStore(context)
     val api = ApiClient(session)
     val repo = Repository(api)
