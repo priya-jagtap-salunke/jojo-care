@@ -431,12 +431,13 @@ fun listAudit(): List<AuditDto> = dbTx {
     }
 }
 
-fun mediaFor(actor: Actor, id: String): Pair<Path, String> = dbTx {
+fun mediaFor(actor: Actor, id: String): Pair<ByteArray, String> = dbTx {
     val row = Media.select { Media.id eq id }.singleOrNull() ?: notFound("File not found.")
     if (!canRead(actor, row)) forbidden("You cannot view this file.")
     val path = AppConfig.uploadDir.resolve(row[Media.storagePath]).normalize()
-    if (!path.startsWith(AppConfig.uploadDir.normalize()) || !Files.exists(path)) notFound("File not found.")
-    path to row[Media.contentType]
+    val fromDisk = if (path.startsWith(AppConfig.uploadDir.normalize()) && Files.exists(path)) Files.readAllBytes(path) else null
+    val bytes = fromDisk ?: row[Media.payload]?.bytes ?: notFound("File not found.")
+    bytes to row[Media.contentType]
 }
 
 private fun canRead(actor: Actor, row: org.jetbrains.exposed.sql.ResultRow): Boolean {

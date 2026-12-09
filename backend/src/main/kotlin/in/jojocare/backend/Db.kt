@@ -3,6 +3,7 @@ package `in`.jojocare.backend
 import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.ResultRow
 import org.jetbrains.exposed.sql.SchemaUtils
+import org.jetbrains.exposed.sql.statements.api.ExposedBlob
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.greater
 import org.jetbrains.exposed.sql.and
@@ -33,12 +34,24 @@ fun initDb() {
     Files.createDirectories(AppConfig.dataDir)
     Files.createDirectories(AppConfig.uploadDir)
     val driver = if (AppConfig.jdbcUrl.startsWith("jdbc:postgresql")) "org.postgresql.Driver" else "org.h2.Driver"
-    Database.connect(AppConfig.jdbcUrl, driver = driver, user = AppConfig.jdbcUser, password = AppConfig.jdbcPassword)
-    transaction {
-        SchemaUtils.create(*tables)
-        runCatching { SchemaUtils.createMissingTablesAndColumns(*tables) }
-        seed()
+    var last: Exception? = null
+    for (attempt in 1..10) {
+        try {
+            Database.connect(AppConfig.jdbcUrl, driver = driver, user = AppConfig.jdbcUser, password = AppConfig.jdbcPassword)
+            transaction {
+                SchemaUtils.create(*tables)
+                runCatching { SchemaUtils.createMissingTablesAndColumns(*tables) }
+                seed()
+            }
+            last = null
+            break
+        } catch (error: Exception) {
+            last = error
+            println("Database not ready (attempt $attempt): ${error.message}")
+            if (attempt < 10) Thread.sleep(4_000)
+        }
     }
+    if (last != null) throw last
     if (AppConfig.env != "production" && AppConfig.jdbcUrl.startsWith("jdbc:h2")) {
         println("JOJO CARE is using a local H2 database at ${AppConfig.dataDir}. Set JDBC_URL to PostgreSQL before production.")
     }
@@ -262,6 +275,7 @@ fun storeFile(ownerId: String, kind: String, bytes: ByteArray, allowPdf: Boolean
         }
         it[byteSize] = bytes.size
         it[storagePath] = rel
+        it[payload] = ExposedBlob(bytes)
         it[createdAt] = epochMs()
     }
     return mediaId to path

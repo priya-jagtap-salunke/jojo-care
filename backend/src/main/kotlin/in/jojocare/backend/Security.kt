@@ -44,25 +44,30 @@ object AppConfig {
 
 private fun jdbcFromDatabaseUrl(raw: String): Triple<String, String, String>? {
     val trimmed = raw.trim()
-    if (trimmed.isEmpty()) return null
-    val uri = try {
-        java.net.URI(trimmed)
-    } catch (_: Exception) {
-        return null
+    val body = when {
+        trimmed.startsWith("postgresql://") -> trimmed.removePrefix("postgresql://")
+        trimmed.startsWith("postgres://") -> trimmed.removePrefix("postgres://")
+        else -> return null
     }
-    val scheme = uri.scheme?.lowercase() ?: return null
-    if (scheme != "postgres" && scheme != "postgresql") return null
-    val host = uri.host ?: return null
-    val userInfo = uri.rawUserInfo ?: return null
+    val at = body.lastIndexOf('@')
+    if (at <= 0 || at == body.lastIndex) return null
+    val userInfo = body.substring(0, at)
     val colon = userInfo.indexOf(':')
     if (colon <= 0) return null
     val user = java.net.URLDecoder.decode(userInfo.substring(0, colon), Charsets.UTF_8)
     val password = java.net.URLDecoder.decode(userInfo.substring(colon + 1), Charsets.UTF_8)
-    val name = uri.path.orEmpty().trimStart('/').substringBefore('/').substringBefore('?')
-    if (name.isEmpty()) return null
-    val port = if (uri.port == -1) 5432 else uri.port
-    val query = if (uri.rawQuery.isNullOrBlank()) "" else "?${uri.rawQuery}"
-    return Triple("jdbc:postgresql://$host:$port/$name$query", user, password)
+    val hostAndPath = body.substring(at + 1)
+    val slash = hostAndPath.indexOf('/')
+    if (slash <= 0) return null
+    val hostPort = hostAndPath.substring(0, slash)
+    val name = hostAndPath.substring(slash + 1).substringBefore('/').substringBefore('?')
+    if (hostPort.isBlank() || name.isBlank()) return null
+    val query = hostAndPath.substringAfter('?', "")
+    val jdbcQuery = if (query.isBlank()) "" else "?$query"
+    val host = hostPort.substringBefore(':')
+    val port = hostPort.substringAfter(':', "5432").substringBefore('/')
+    if (host.isBlank() || port.toIntOrNull() == null) return null
+    return Triple("jdbc:postgresql://$host:$port/$name$jdbcQuery", user, password)
 }
 
 class ApiException(val status: HttpStatusCode, message: String) : Exception(message)

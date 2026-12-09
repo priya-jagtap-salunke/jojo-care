@@ -135,6 +135,7 @@ object Media : Table("media") {
     val contentType = varchar("content_type", 80)
     val byteSize = integer("byte_size")
     val storagePath = varchar("storage_path", 300)
+    val payload = blob("payload").nullable()
     val createdAt = long("created_at")
     override val primaryKey = PrimaryKey(id)
 }

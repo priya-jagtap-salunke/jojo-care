@@ -1,9 +1,17 @@
+databases:
+  - name: jojo-care-db
+    plan: free
+    region: singapore
+    databaseName: jojocare
+    user: jojo
+
 services:
   - type: web
     name: jojo-care-api
     runtime: docker
     plan: free
     region: singapore
+    branch: main
     healthCheckPath: /api/v1/health
     envVars:
       - key: APP_ENV
@@ -15,4 +23,10 @@ services:
       - key: UPLOAD_DIR
         value: /tmp/jojo-data/uploads
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: jojo-care-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: OTP_PEPPER
+        generateValue: true

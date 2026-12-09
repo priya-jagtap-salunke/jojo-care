@@ -153,8 +153,8 @@ fun Application.routes() {
                 call.respond(markNotification(actor.userId, call.parameters["id"] ?: notFound()))
             }
             get("/api/v1/media/{id}") {
-                val (path, type) = mediaFor(call.actor(), call.parameters["id"] ?: notFound())
-                call.respondBytes(java.nio.file.Files.readAllBytes(path), ContentType.parse(type))
+                val (bytes, type) = mediaFor(call.actor(), call.parameters["id"] ?: notFound())
+                call.respondBytes(bytes, ContentType.parse(type))
             }
             adminRoutes()
             clientRoutes()
