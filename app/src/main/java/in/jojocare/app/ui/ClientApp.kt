@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -697,8 +698,13 @@ private val ParentFaq = listOf(
 fun ParentMarketing(onHire: () -> Unit) {
     Text("Choose your Care", style = MaterialTheme.typography.headlineMedium)
     Text("The price is shown before you confirm.")
-    PublicCareCards.forEach { card ->
-        CareChoiceCard(card.title, card.subtitle, null, card.title == "Governess", onHire)
+    PublicCareCards.chunked(2).forEach { row ->
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            row.forEach { card ->
+                PublicCareTile(card, Modifier.weight(1f).fillMaxHeight(), onHire)
+            }
+            if (row.size == 1) Spacer(Modifier.weight(1f))
+        }
     }
     GovernessPitch(null, onHire)
     HireWithConfidence()
@@ -777,8 +783,7 @@ private fun HomeCareBoard(services: List<ServiceDto>, onOpen: (ServiceDto) -> Un
     Column(Modifier.fillMaxWidth().padding(horizontal = (-16).dp)) {
         Column(Modifier.fillMaxWidth().background(HomeCream).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Choose your Nanny", color = HomeInk, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
-            HomeCareRows(featured + extras, onOpen)
-            governess?.let { service -> HomeGovernessCard(service) { onOpen(service) } }
+            HomeCareRows(featured + extras + listOfNotNull(governess), onOpen)
         }
         governess?.let { service -> HomeGovernessBand(priceLine(service)) { onOpen(service) } }
     }
@@ -801,6 +806,7 @@ private fun HomeRectCard(service: ServiceDto, modifier: Modifier, onClick: () ->
     val shape = RoundedCornerShape(18.dp)
     Column(
         modifier
+            .shadow(4.dp, shape)
             .clip(shape)
             .border(1.dp, Color(0xFFF0E6EA), shape)
             .background(Color.White)
@@ -808,6 +814,15 @@ private fun HomeRectCard(service: ServiceDto, modifier: Modifier, onClick: () ->
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        if (service.id == "svc-governess") {
+            Text(
+                "👑  Premium",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF5B2BE0)).padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
         CareGlyph(homeGlyphName(service), Modifier.size(64.dp))
         Spacer(Modifier.height(6.dp))
         Text(homeTitle(service), color = HomeInk, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -894,6 +909,44 @@ private fun HomeGovernessBand(price: String?, onHire: () -> Unit) {
             Text("✈️  Travels with the Family", color = Color.White)
             Button(onClick = onHire, modifier = Modifier.fillMaxWidth()) { Text("Hire a nanny") }
         }
+    }
+}
+
+@Composable
+private fun PublicCareTile(card: PublicCare, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    val art = when {
+        card.title.contains("Japa", ignoreCase = true) -> R.drawable.jojo_japa
+        card.title.contains("24", ignoreCase = true) -> R.drawable.jojo_24hrs
+        card.title.contains("Instant", ignoreCase = true) -> R.drawable.jojo_instant
+        card.title.contains("Day", ignoreCase = true) -> R.drawable.jojo_day
+        card.title.contains("Governess", ignoreCase = true) -> R.drawable.jojo_governess
+        else -> null
+    }
+    Column(
+        modifier
+            .shadow(4.dp, shape)
+            .clip(shape)
+            .border(1.dp, Color(0xFFF0E6EA), shape)
+            .background(Color.White)
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (card.title == "Governess") {
+            Text(
+                "👑  Premium",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF5B2BE0)).padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
+        if (art == null) CareGlyph(card.title, Modifier.size(64.dp))
+        else Image(painterResource(art), contentDescription = null, modifier = Modifier.size(64.dp), contentScale = ContentScale.Fit)
+        Spacer(Modifier.height(6.dp))
+        Text(card.title, color = HomeInk, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(card.subtitle, color = Color(0xFF8A7A82), fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 
