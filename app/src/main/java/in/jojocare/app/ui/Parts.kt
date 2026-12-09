@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -32,22 +34,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
 import `in`.jojocare.app.R
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -278,21 +285,54 @@ fun ServiceStickers(modifier: Modifier = Modifier) {
     }
 }
 
+private val HireStepsArt = listOf(
+    Triple(R.drawable.step_choose, "1. Choose a Service", "Pick the kind of care you need."),
+    Triple(R.drawable.step_profiles, "2. Select Profiles", "Review caregiver profiles that match."),
+    Triple(R.drawable.step_call, "3. Talk to Your Nanny (video call)", "Meet them on a video call before you decide."),
+    Triple(R.drawable.step_start, "4. Your Nanny Starts", "Care begins at home once you confirm."),
+)
+
 @Composable
 fun HowItWorks(modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("How it Works?", style = MaterialTheme.typography.headlineSmall)
-        Text("Hire with confidence", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
-        ServiceStickers()
-        listOf(
-            "1. Choose a Service" to "Pick the kind of care you need.",
-            "2. Select Profiles" to "Review caregiver profiles that match.",
-            "3. Talk to Your Nanny (video call)" to "Meet them on a video call before you decide.",
-            "4. Your Nanny Starts" to "Care begins at home once you confirm.",
-        ).forEach { (title, detail) ->
-            SoftCard(lifted = true) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val pager = rememberPagerState { HireStepsArt.size }
+    val scope = rememberCoroutineScope()
+    val magenta = Color(0xFFB8164A)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("How it Works?", color = Color(0xFF24181C), fontWeight = FontWeight.ExtraBold, fontSize = 28.sp)
+        Text("Hire with confidence", color = magenta, fontWeight = FontWeight.Medium, fontSize = 16.sp)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(magenta)
+                .padding(horizontal = 16.dp, vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth()) { page ->
+                val (art, title, detail) = HireStepsArt[page]
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Image(
+                        painterResource(art),
+                        contentDescription = title,
+                        modifier = Modifier.fillMaxWidth().height(280.dp),
+                        contentScale = ContentScale.Fit,
+                    )
+                    Text(title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, textAlign = TextAlign.Center)
+                    Text(detail, color = Color.White.copy(alpha = 0.92f), fontSize = 14.sp, textAlign = TextAlign.Center)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                HireStepsArt.indices.forEach { index ->
+                    val selected = pager.currentPage == index
+                    Box(
+                        Modifier
+                            .size(if (selected) 18.dp else 8.dp, 8.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) Color(0xFFF6C445) else Color.White.copy(alpha = 0.55f))
+                            .clickable { scope.launch { pager.animateScrollToPage(index) } },
+                    )
+                }
             }
         }
     }

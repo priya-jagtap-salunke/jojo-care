@@ -33,7 +33,7 @@ import kotlin.coroutines.resumeWithException
 
 private val Context.dataStore by preferencesDataStore("jojo_session")
 
-const val ApiBase = "https://connectors-notes-vatican-believes.trycloudflare.com"
+const val ApiBase = "https://integrating-tion-steven-hostels.trycloudflare.com"
 
 data class UserSession(val access: String, val refresh: String, val role: String, val userId: String, val name: String)
 
@@ -109,9 +109,10 @@ class ApiClient(private val session: SessionStore) {
     internal val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
     private val mutex = Mutex()
     val http: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(60, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .writeTimeout(90, TimeUnit.SECONDS)
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(120, TimeUnit.SECONDS)
+        .writeTimeout(120, TimeUnit.SECONDS)
+        .callTimeout(150, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .protocols(listOf(Protocol.HTTP_1_1))
         .addInterceptor { chain ->

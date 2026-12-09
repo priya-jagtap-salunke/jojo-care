@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -713,10 +716,27 @@ private fun homeTitle(service: ServiceDto) = when (service.id) {
     "svc-japa-daily" -> "Daily Japa Care"
     "svc-japa-full" -> "Full Day Japa Care"
     "svc-japa" -> "Japa Nanny"
+    "svc-live-in" -> "Full day Nanny"
+    "svc-day" -> "Day time Nanny"
+    "svc-instant" -> "Instant Nanny"
+    "svc-governess" -> "Governess"
+    else -> service.name
+}
+
+private fun homeCaption(service: ServiceDto) = when (service.id) {
+    "svc-day" -> "8-12 hrs/day"
+    "svc-live-in" -> "24/7 live-in at home"
+    "svc-instant" -> "on demand • fast"
+    "svc-japa" -> "Post birth care"
+    "svc-governess" -> "Engagement expert • English Speaking"
+    else -> careSubtitle(service)
+}
+
+private fun homeGlyphName(service: ServiceDto) = when (service.id) {
     "svc-live-in" -> "24hrs Nanny"
     "svc-day" -> "Day Nanny"
     "svc-instant" -> "Instant Nanny"
-    "svc-governess" -> "Governess"
+    "svc-japa", "svc-japa-daily", "svc-japa-full" -> "Japa Nanny"
     else -> service.name
 }
 
@@ -749,17 +769,15 @@ fun JojoCityHero() {
 
 @Composable
 private fun HomeCareBoard(services: List<ServiceDto>, onOpen: (ServiceDto) -> Unit) {
-    val japaIds = listOf("svc-japa-daily", "svc-japa-full", "svc-japa")
-    val nannyIds = listOf("svc-live-in", "svc-day", "svc-instant")
+    val featuredIds = listOf("svc-day", "svc-live-in", "svc-instant", "svc-japa")
     val byId = services.associateBy { it.id }
-    val known = (japaIds + nannyIds + listOf("svc-governess")).toSet()
+    val featured = featuredIds.mapNotNull { byId[it] }
     val governess = byId["svc-governess"]
-    val extras = services.filter { it.id !in known }
+    val extras = services.filter { it.id !in featuredIds && it.id != "svc-governess" }
     Column(Modifier.fillMaxWidth().padding(horizontal = (-16).dp)) {
-        Column(Modifier.fillMaxWidth().background(HomeCream).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Choose your Care", color = HomeInk, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
-            HomeCareRows("🍼  Japa Care", japaIds.mapNotNull { byId[it] }, onOpen)
-            HomeCareRows("🏠  On Demand Managed Nanny", nannyIds.mapNotNull { byId[it] } + extras, onOpen)
+        Column(Modifier.fillMaxWidth().background(HomeCream).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Choose your Nanny", color = HomeInk, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
+            HomeCareRows(featured + extras, onOpen)
             governess?.let { service -> HomeGovernessCard(service) { onOpen(service) } }
         }
         governess?.let { service -> HomeGovernessBand(priceLine(service)) { onOpen(service) } }
@@ -767,76 +785,69 @@ private fun HomeCareBoard(services: List<ServiceDto>, onOpen: (ServiceDto) -> Un
 }
 
 @Composable
-private fun HomeCareRows(label: String, services: List<ServiceDto>, onOpen: (ServiceDto) -> Unit) {
-    if (services.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-        services.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { service ->
-                    HomeRectCard(service, Modifier.weight(1f)) { onOpen(service) }
-                }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
+private fun HomeCareRows(services: List<ServiceDto>, onOpen: (ServiceDto) -> Unit) {
+    services.chunked(2).forEach { row ->
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            row.forEach { service ->
+                HomeRectCard(service, Modifier.weight(1f).fillMaxHeight()) { onOpen(service) }
             }
+            if (row.size == 1) Spacer(Modifier.weight(1f))
         }
     }
 }
 
 @Composable
 private fun HomeRectCard(service: ServiceDto, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
-    Box(modifier.padding(bottom = 4.dp)) {
-        Box(Modifier.matchParentSize().offset(y = 4.dp).clip(shape).background(HomeCardShadow))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 102.dp)
-                .clip(shape)
-                .border(0.8.dp, Color(0xFFEEEEEE), shape)
-                .background(Color.White)
-                .clickable(onClick = onClick)
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(homeTitle(service), color = HomeInk, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(careSubtitle(service), color = HomeLilac, fontWeight = FontWeight.Bold, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                priceLine(service)?.let { Text(it, color = HomePrice, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, maxLines = 1) }
-            }
-            HomeServicePhoto(service, Modifier.size(48.dp))
-        }
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier
+            .clip(shape)
+            .border(1.dp, Color(0xFFF0E6EA), shape)
+            .background(Color.White)
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        CareGlyph(homeGlyphName(service), Modifier.size(64.dp))
+        Spacer(Modifier.height(6.dp))
+        Text(homeTitle(service), color = HomeInk, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(homeCaption(service), color = Color(0xFF8A7A82), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        priceLine(service)?.let { Text(it, color = HomeInk, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 1) }
     }
 }
 
 @Composable
 private fun HomeGovernessCard(service: ServiceDto, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
-    Box(Modifier.fillMaxWidth().padding(bottom = 4.dp).clickable(onClick = onClick)) {
-        Box(Modifier.matchParentSize().offset(y = 4.dp).clip(shape).background(HomeCardShadow))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .border(0.8.dp, Color(0xFFEEEEEE), shape)
-                .background(Color.White)
-                .padding(start = 16.dp, top = 8.dp, end = 12.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    "Premium",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF3C12B1)).padding(horizontal = 8.dp, vertical = 2.dp),
-                )
-                Text("Governess", color = HomeInk, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                Text(careSubtitle(service), color = HomeLilac, fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                priceLine(service)?.let { Text(it, color = HomePrice, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp) }
-            }
-            HomeServicePhoto(service, Modifier.size(72.dp))
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 132.dp)
+            .clip(shape)
+            .border(1.dp, Color(0xFFF0E6EA), shape)
+            .background(Color.White)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(start = 16.dp, top = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                "👑  Premium",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF5B2BE0)).padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+            Text("Governess", color = HomeInk, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+            Text(homeCaption(service), color = Color(0xFF8A7A82), fontSize = 13.sp)
+            priceLine(service)?.let { Text(it, color = HomeInk, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp) }
         }
+        Image(
+            painterResource(R.drawable.jojo_hero),
+            contentDescription = "Governess with a baby",
+            modifier = Modifier.width(132.dp).height(132.dp),
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.Center,
+        )
     }
 }
 
