@@ -35,7 +35,7 @@ import kotlin.coroutines.resumeWithException
 
 private val Context.dataStore by preferencesDataStore("jojo_session")
 
-const val ApiBase = "https://integrating-tion-steven-hostels.trycloudflare.com"
+const val ApiBase = "https://oclc-strips-nokia-joins.trycloudflare.com"
 
 data class UserSession(val access: String, val refresh: String, val role: String, val userId: String, val name: String)
 
