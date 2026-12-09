@@ -4,20 +4,21 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -27,14 +28,17 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -43,30 +47,30 @@ import `in`.jojocare.app.util.awaitTask
 import `in`.jojocare.app.data.BabyWrite
 import `in`.jojocare.app.data.BookingWrite
 import `in`.jojocare.app.data.ClientSelfUpdate
+import `in`.jojocare.app.data.NotificationDto
 import `in`.jojocare.app.data.PlanDto
 import `in`.jojocare.app.data.ServiceDto
 import `in`.jojocare.app.util.clock
+import `in`.jojocare.app.util.carePrice
 import `in`.jojocare.app.util.money
 import `in`.jojocare.app.util.stamp
 import `in`.jojocare.app.util.unitLabel
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClientApp() {
-    val app = LocalApp.current
     var tab by remember { mutableStateOf("home") }
     var service by remember { mutableStateOf<ServiceDto?>(null) }
     var plan by remember { mutableStateOf<PlanDto?>(null) }
     var bookingId by remember { mutableStateOf<String?>(null) }
+    var pane by remember { mutableStateOf<String?>(null) }
     Scaffold(bottomBar = {
-        if (service == null && bookingId == null && plan == null) {
+        if (service == null && bookingId == null && plan == null && pane == null) {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 listOf(
                     Triple("home", Icons.Outlined.Home, "Home"),
-                    Triple("care", Icons.Outlined.Spa, "Care"),
                     Triple("bookings", Icons.Outlined.CalendarMonth, "Bookings"),
-                    Triple("support", Icons.Outlined.SupportAgent, "Help"),
+                    Triple("help", Icons.Outlined.SupportAgent, "Help"),
                     Triple("account", Icons.Outlined.AccountCircle, "Account"),
                 ).forEach { (id, icon, label) ->
                     NavigationBarItem(selected = tab == id, onClick = { tab = id }, icon = { Icon(icon, null) }, label = { Text(label) })
@@ -75,53 +79,75 @@ fun ClientApp() {
         }
     }) { padding ->
         when {
-            bookingId != null -> BookingDetail(bookingId!!, padding) { bookingId = null }
-            plan != null && service != null -> BookForm(service!!, plan!!, padding) { plan = null }
+            bookingId != null -> BookingDetail(bookingId!!, padding, onBack = { bookingId = null }, onAttendance = { pane = "attendance"; bookingId = null })
+            pane == "attendance" -> ParentAttendance(padding) { pane = null }
+            pane == "payments" -> ParentPayments(padding) { pane = null }
+            plan != null && service != null -> BookForm(service!!, plan!!, padding, onDone = { plan = null }, onSent = {
+                plan = null
+                service = null
+                tab = "bookings"
+            })
             service != null -> ServiceDetail(service!!, padding, onBack = { service = null }, onPlan = { plan = it })
-            tab == "care" -> CareList(padding) { service = it }
             tab == "bookings" -> BookingList(padding) { bookingId = it }
-            tab == "support" -> SupportPane(padding, parent = true)
-            tab == "account" -> ClientAccount(padding)
-            else -> ClientHome(padding) { tab = "care" }
+            tab == "help" -> SupportPane(padding, parent = true)
+            tab == "account" -> ClientAccount(padding, onPayments = { pane = "payments" }, onAttendance = { pane = "attendance" })
+            else -> ClientHome(padding, onOpen = { service = it }, onAttendance = { pane = "attendance" }, onPayments = { pane = "payments" })
         }
     }
 }
 
 @Composable
-private fun ClientHome(padding: androidx.compose.foundation.layout.PaddingValues, onCare: () -> Unit) {
+private fun ClientHome(padding: PaddingValues, onOpen: (ServiceDto) -> Unit, onAttendance: () -> Unit, onPayments: () -> Unit) {
     val app = LocalApp.current
-    Load(key = "client-home", loader = { app.repo.clientDashboard() }) { data, refresh ->
+    Load(key = "client-home", loader = { app.repo.clientDashboard() to app.repo.services() }) { pair, refresh ->
+        val (data, services) = pair
+        val ordered = services.sortedBy { it.sortOrder }
+        val governess = ordered.firstOrNull { it.id == "svc-governess" }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             JojoLogo(compact = true)
             Text("Hello, ${data.profile.fullName.substringBefore(' ')}", style = MaterialTheme.typography.headlineMedium)
-            Text("Your care, attendance, and payments stay in one place.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Professionally trained & verified", color = MaterialTheme.colorScheme.onSurfaceVariant)
             val booking = data.booking
-            SoftCard {
-                Text(booking?.serviceName ?: "No care booked yet", style = MaterialTheme.typography.titleLarge)
-                if (booking == null) {
-                    Text("Choose day, live-in, an instant visit, japa, or a governess. Profiles come next, and care starts only after you confirm.")
-                    Button(onClick = onCare, modifier = Modifier.fillMaxWidth()) { Text("Choose a service") }
-                } else {
-                    Text("${booking.planName} · ${booking.shiftStart}–${booking.shiftEnd}")
-                    booking.assignedEmployeeName?.let { Text("Caregiver: $it") }
-                    StatusChip(booking.status)
+            if (booking != null) {
+                SoftCard(lifted = true) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CareGlyph(booking.serviceName, Modifier.size(64.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(booking.serviceName, style = MaterialTheme.typography.titleLarge)
+                            Text("${booking.planName} · ${booking.shiftStart}–${booking.shiftEnd}")
+                            booking.assignedEmployeeName?.let { Text("Caregiver: $it") }
+                            StatusChip(booking.status)
+                        }
+                    }
                     HireSteps(booking.status)
                 }
             }
             data.todayAttendance?.let { att ->
                 SoftCard {
                     Text("Today's attendance", style = MaterialTheme.typography.titleMedium)
+                    Text("Daily updates shared with parents.")
                     Text("In ${att.checkInAt?.clock() ?: "—"}  ·  Out ${att.checkOutAt?.clock() ?: "—"}")
                     StatusChip(att.status)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        RemoteImage(att.checkInPhotoUrl, Modifier.weight(1f))
-                        RemoteImage(att.checkOutPhotoUrl, Modifier.weight(1f))
-                    }
+                    PhotoPair(att.checkInPhotoUrl, att.checkOutPhotoUrl)
                 }
+            }
+            Text("Choose your Care", style = MaterialTheme.typography.headlineMedium)
+            Text("Select Day Nanny, 24x7 Nanny, Japa, or another caregiving service.")
+            ordered.forEach { service ->
+                CareChoiceCard(service.name, careSubtitle(service), priceLine(service), service.id == "svc-governess") { onOpen(service) }
+            }
+            if (governess != null) GovernessPitch(priceLine(governess)) { onOpen(governess) }
+            HireWithConfidence()
+            ParentHirePath()
+            ParentFaqs()
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onAttendance, modifier = Modifier.weight(1f)) { Text("Attendance") }
+                OutlinedButton(onClick = onPayments, modifier = Modifier.weight(1f)) { Text("Payments") }
             }
             if (data.invoices.isNotEmpty()) {
                 SoftCard {
                     Text("Payments", style = MaterialTheme.typography.titleMedium)
+                    Text("You pay JOJO. JOJO pays the caregiver.")
                     data.invoices.take(3).forEach { Text("${it.description} · ${money(it.amountPaise)} · ${friendlyStatus(it.status)}") }
                 }
             }
@@ -131,50 +157,46 @@ private fun ClientHome(padding: androidx.compose.foundation.layout.PaddingValues
 }
 
 @Composable
-private fun CareList(padding: androidx.compose.foundation.layout.PaddingValues, onOpen: (ServiceDto) -> Unit) {
-    val app = LocalApp.current
-    Load(key = "services", loader = { app.repo.services() }) { items, _ ->
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Choose your care", style = MaterialTheme.typography.headlineMedium)
-            Text("Same path for every service: pick a plan, review profiles, talk, then confirm.")
-            items.forEach { service ->
-                SoftCard {
-                    Text(service.name, style = MaterialTheme.typography.titleLarge)
-                    Text(service.durationLabel, color = MaterialTheme.colorScheme.primary)
-                    Text(service.description, maxLines = 3)
-                    val price = service.plans.firstOrNull()
-                    if (price != null) Text("${money(price.pricePaise)} / ${unitLabel(price.billingUnit)}", style = MaterialTheme.typography.titleMedium)
-                    Button(onClick = { onOpen(service) }, modifier = Modifier.fillMaxWidth()) { Text("View plans") }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ServiceDetail(service: ServiceDto, padding: androidx.compose.foundation.layout.PaddingValues, onBack: () -> Unit, onPlan: (PlanDto) -> Unit) {
+private fun ServiceDetail(service: ServiceDto, padding: PaddingValues, onBack: () -> Unit, onPlan: (PlanDto) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(service.name, style = MaterialTheme.typography.headlineMedium)
-        Text(service.shiftsLabel)
+        TextButton(onClick = onBack) { Text("Back") }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (service.id == "svc-governess") PremiumChip()
+                Text(service.name, style = MaterialTheme.typography.headlineMedium)
+            }
+            CareGlyph(service.name, Modifier.size(if (service.id == "svc-governess") 132.dp else 84.dp))
+        }
+        careTagline(service)?.let { Text(it, style = MaterialTheme.typography.titleLarge) }
+        Text(careSubtitle(service), color = MaterialTheme.colorScheme.primary)
+        Text(service.shiftsLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        priceLine(service)?.let { Text(it, color = PriceGreen, style = MaterialTheme.typography.titleMedium) }
+        Text("What is a ${service.name} ?", style = MaterialTheme.typography.titleMedium)
         Text(service.description)
-        Text("Included", style = MaterialTheme.typography.titleMedium)
-        Text(service.inclusions)
-        Text("Not included", style = MaterialTheme.typography.titleMedium)
-        Text(service.exclusions)
+        if (service.inclusions.isNotBlank()) {
+            Text("What she will help with?", style = MaterialTheme.typography.titleMedium)
+            NoteLines(service.inclusions)
+        }
+        if (service.exclusions.isNotBlank()) {
+            Text("What's excluded?", style = MaterialTheme.typography.titleMedium)
+            NoteLines(service.exclusions)
+        }
+        if (livesIn(service)) LivingWithYou()
+        Text("Choose a plan", style = MaterialTheme.typography.titleMedium)
         service.plans.filter { it.active }.forEach { plan ->
-            SoftCard {
+            SoftCard(lifted = true) {
                 Text(plan.name, style = MaterialTheme.typography.titleMedium)
-                Text("${money(plan.pricePaise)} / ${unitLabel(plan.billingUnit)}")
-                Button(onClick = { onPlan(plan) }) { Text("Request this plan") }
+                Text(carePrice(plan.pricePaise, plan.billingUnit), color = PriceGreen, style = MaterialTheme.typography.titleMedium)
+                Button(onClick = { onPlan(plan) }, modifier = Modifier.fillMaxWidth()) { Text("Request this plan") }
             }
         }
-        Text("You pay JOJO, and JOJO pays the caregiver. The amount is shown again before the booking is confirmed. Prices can change before you send the request.")
-        TextButton(onClick = onBack) { Text("Back") }
+        Text("You pay JOJO, and JOJO pays the caregiver. You do not need to pay the caregiver separately. The amount is shown again before the booking is confirmed. Prices can change before you send the request.")
+        ParentHirePath()
     }
 }
 
 @Composable
-private fun BookForm(service: ServiceDto, plan: PlanDto, padding: androidx.compose.foundation.layout.PaddingValues, onDone: () -> Unit) {
+private fun BookForm(service: ServiceDto, plan: PlanDto, padding: androidx.compose.foundation.layout.PaddingValues, onDone: () -> Unit, onSent: () -> Unit) {
     val app = LocalApp.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -191,11 +213,14 @@ private fun BookForm(service: ServiceDto, plan: PlanDto, padding: androidx.compo
     var lat by remember { mutableStateOf<Double?>(null) }
     var lng by remember { mutableStateOf<Double?>(null) }
     var message by remember { mutableStateOf("") }
+    var sent by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Request ${service.name}", style = MaterialTheme.typography.headlineMedium)
+        Text("Confirm Details", style = MaterialTheme.typography.headlineMedium)
+        Text(service.name, style = MaterialTheme.typography.titleLarge)
         Text("${plan.name} · ${money(plan.pricePaise)} / ${unitLabel(plan.billingUnit)}")
         Text("Tell us the home, the hours, and the baby. We then share caregiver profiles. Nothing starts until you have talked and confirmed.")
-        Field("Home address", address, { address = it })
+        Text("Your details", style = MaterialTheme.typography.titleMedium)
+        Field("Enter detailed address", address, { address = it })
         Field("City", city, { city = it })
         Field("PIN code", pin, { pin = it })
         Field("Start date YYYY-MM-DD", start, { start = it })
@@ -203,9 +228,11 @@ private fun BookForm(service: ServiceDto, plan: PlanDto, padding: androidx.compo
         Field("Shift start HH:mm", shiftStart, { shiftStart = it })
         Field("Shift end HH:mm", shiftEnd, { shiftEnd = it })
         Text("Use the same start and end time for a 24-hour shift.")
+        Text("Child details", style = MaterialTheme.typography.titleMedium)
         Field("Baby's name", baby, { baby = it })
         Field("Baby date of birth", dob, { dob = it })
-        Field("Notes", notes, { notes = it })
+        Field("Any special preferences?", notes, { notes = it })
+        Text("Confirm location", style = MaterialTheme.typography.titleMedium)
         OutlinedButton(onClick = {
             scope.launch {
                 try {
@@ -218,18 +245,25 @@ private fun BookForm(service: ServiceDto, plan: PlanDto, padding: androidx.compo
                     message = "Allow location, then try again."
                 }
             }
-        }) { Text(if (lat == null) "Use my location" else "Location saved") }
+        }) { Text(if (lat == null) "Confirm location" else "Location saved") }
         if (message.isNotBlank()) Text(message)
-        Button(onClick = {
-            scope.launch {
-                try {
-                    app.repo.createBooking(BookingWrite(service.id, plan.id, address, city, pin, lat, lng, start, end, shiftStart, shiftEnd, notes, baby, dob))
-                    message = "Request sent. We will share caregiver profiles after review."
-                } catch (e: Exception) {
-                    message = e.message ?: "Could not send the request"
+        if (livesIn(service)) LivingWithYou()
+        ContractBrief()
+        if (sent) {
+            Button(onClick = onSent, modifier = Modifier.fillMaxWidth()) { Text("View all requests") }
+        } else {
+            Button(onClick = {
+                scope.launch {
+                    try {
+                        app.repo.createBooking(BookingWrite(service.id, plan.id, address, city, pin, lat, lng, start, end, shiftStart, shiftEnd, notes, baby, dob))
+                        sent = true
+                        message = "Request sent. We will share caregiver profiles after review. Care starts only after you confirm."
+                    } catch (e: Exception) {
+                        message = e.message ?: "Could not send the request"
+                    }
                 }
-            }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Send request") }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Send request") }
+        }
         TextButton(onClick = onDone) { Text("Back") }
     }
 }
@@ -238,34 +272,49 @@ private fun BookForm(service: ServiceDto, plan: PlanDto, padding: androidx.compo
 private fun BookingList(padding: androidx.compose.foundation.layout.PaddingValues, onOpen: (String) -> Unit) {
     val app = LocalApp.current
     Load(key = "bookings", loader = { app.repo.myBookings() }) { items, _ ->
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp)) {
-            Text("Bookings", style = MaterialTheme.typography.headlineMedium)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Your requests", style = MaterialTheme.typography.headlineMedium)
+            Text("Once you confirm, your nanny starts on the scheduled date.")
             if (items.isEmpty()) Text("When you request care, it will show up here.")
             items.forEach { booking ->
-                Line("${booking.serviceName} · ${booking.startDate}", booking.status) { onOpen(booking.id) }
+                SoftCard(lifted = true, onClick = { onOpen(booking.id) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CareGlyph(booking.serviceName, Modifier.size(56.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(booking.serviceName, style = MaterialTheme.typography.titleMedium)
+                            Text(booking.startDate, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    StatusChip(booking.status)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun BookingDetail(id: String, padding: androidx.compose.foundation.layout.PaddingValues, onBack: () -> Unit) {
+private fun BookingDetail(id: String, padding: androidx.compose.foundation.layout.PaddingValues, onBack: () -> Unit, onAttendance: () -> Unit) {
     val app = LocalApp.current
     val scope = rememberCoroutineScope()
     var reason by remember { mutableStateOf("") }
+    var actionNote by remember { mutableStateOf("") }
+    val canChoose = setOf("PROFILES_SHARED", "INTERVIEW")
     Load(key = id, loader = { app.repo.myBooking(id) }) { booking, refresh ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(booking.serviceName, style = MaterialTheme.typography.headlineMedium)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CareGlyph(booking.serviceName, Modifier.size(64.dp))
+                Text(booking.serviceName, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            }
             StatusChip(booking.status)
             HireSteps(booking.status)
             Text(
                 when (booking.status) {
-                    "REQUESTED" -> "We have your request. Caregiver profiles are the next step."
-                    "PROFILES_SHARED" -> "Read each profile, then shortlist the person you want to talk to."
-                    "INTERVIEW" -> "Your shortlist is saved. JOJO will arrange the conversation before care starts."
-                    "CONFIRMED" -> "This caregiver is confirmed. Care begins on the start date."
-                    "ACTIVE" -> "Care is underway. Today’s photo and time appear on Home."
-                    "REPLACEMENT_REQUESTED" -> "We are finding another caregiver. The current one stays until we confirm a change."
+                    "REQUESTED" -> "We have your request. Select Profiles comes next."
+                    "PROFILES_SHARED" -> "Browse handpicked caregiver profiles matched to your preferences. Shortlist the person you want to talk to."
+                    "INTERVIEW" -> "Meet your shortlisted caregiver over a video call before making your choice. JOJO will arrange the conversation."
+                    "CONFIRMED" -> "Once you confirm, your nanny starts on the scheduled date."
+                    "ACTIVE" -> "Care is underway. Daily updates and check-in photos are under Attendance."
+                    "REPLACEMENT_REQUESTED" -> "Where replacement support applies, JOJO will help you find another suitable caregiver. The current one stays until we confirm a change."
                     else -> "JOJO keeps attendance and pays the caregiver for this booking."
                 },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -275,29 +324,68 @@ private fun BookingDetail(id: String, padding: androidx.compose.foundation.layou
             Info("Address", booking.address)
             Info("Caregiver", booking.assignedEmployeeName)
             Info("Caregiver phone", booking.assignedEmployeePhone)
-            Info("Payment", booking.paymentStatus)
+            Info("Payment", friendlyStatus(booking.paymentStatus))
+            if (booking.status in setOf("CONFIRMED", "ACTIVE", "REPLACEMENT_REQUESTED", "COMPLETED")) {
+                OutlinedButton(onClick = onAttendance, modifier = Modifier.fillMaxWidth()) { Text("Attendance photos") }
+            }
             if (booking.candidates.isNotEmpty()) {
-                Text("Caregiver profiles", style = MaterialTheme.typography.titleMedium)
-                Text("Shortlist one person to talk to. You can still ask for someone else before care is confirmed.")
+                Text("Review Profiles", style = MaterialTheme.typography.titleLarge)
+                Text("Choose your Nanny", style = MaterialTheme.typography.titleMedium)
+                Text("Browse handpicked caregiver profiles matched to your preferences. Shortlist one person. You can change that choice before care is confirmed. Care does not start until you have talked and confirmed.")
                 booking.candidates.forEach { card ->
+                    val shortlisted = booking.preferredEmployeeId == card.id
                     SoftCard {
+                        RemoteImage(card.photoUrl, Modifier.fillMaxWidth().height(180.dp))
                         Text(card.fullName, style = MaterialTheme.typography.titleMedium)
-                        Text("${card.designation} · ${card.experienceYears} years · ${card.languages}")
+                        if (shortlisted) StatusChip("SHORTLISTED")
+                        Text("${card.experienceYears} yrs Experience")
+                        Text(
+                            "अ आ  ${card.languages}",
+                            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Default),
+                        )
+                        Text(card.designation)
                         Text(card.bio)
                         StatusChip(card.verificationStatus)
-                        Button(onClick = { scope.launch { runCatching { app.repo.prefer(id, card.id) }; refresh() } }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Talk to ${card.fullName.substringBefore(' ')}")
+                        if (booking.status in canChoose) {
+                            Button(onClick = {
+                                scope.launch {
+                                    actionNote = runCatching { app.repo.prefer(id, card.id) }.fold(
+                                        { "Shortlisted. JOJO will arrange the conversation." },
+                                        { it.message ?: "Could not shortlist" },
+                                    )
+                                    refresh()
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (shortlisted) "Shortlisted" else "Shortlist ${card.fullName.substringBefore(' ')}")
+                            }
                         }
                     }
                 }
             }
             Field("Note", reason, { reason = it })
             if (booking.status in setOf("REQUESTED", "PROFILES_SHARED", "INTERVIEW")) {
-                OutlinedButton(onClick = { scope.launch { runCatching { app.repo.cancelBooking(id, reason) }; refresh() } }) { Text("Cancel request") }
+                OutlinedButton(onClick = {
+                    scope.launch {
+                        actionNote = runCatching { app.repo.cancelBooking(id, reason) }.fold(
+                            { "Request cancelled. Care had not started." },
+                            { it.message ?: "Could not cancel" },
+                        )
+                        refresh()
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Cancel before care starts") }
             }
             if (booking.status in setOf("CONFIRMED", "ACTIVE")) {
-                OutlinedButton(onClick = { scope.launch { runCatching { app.repo.replacement(id, reason) }; refresh() } }) { Text("Request a replacement") }
+                OutlinedButton(onClick = {
+                    scope.launch {
+                        actionNote = runCatching { app.repo.replacement(id, reason) }.fold(
+                            { "Replacement requested. The current caregiver stays until JOJO confirms a change." },
+                            { it.message ?: "Could not request a replacement" },
+                        )
+                        refresh()
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Request a replacement") }
             }
+            if (actionNote.isNotBlank()) Text(actionNote)
             TextButton(onClick = onBack) { Text("Back") }
         }
     }
@@ -311,8 +399,14 @@ fun SupportPane(padding: androidx.compose.foundation.layout.PaddingValues, paren
     var subject by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    var openId by remember { mutableStateOf<String?>(null) }
+    if (openId != null) {
+        TicketThread(openId!!, parent, padding) { openId = null }
+        return
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Support", style = MaterialTheme.typography.headlineMedium)
+        Text(if (parent) "Help" else "Support", style = MaterialTheme.typography.headlineMedium)
+        if (parent) Text("Dedicated support. Call, WhatsApp, or write if something needs to change.")
         Text("Call +91 7972962917 or write to support@jojocare.in.")
         OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/917972962917"))) }) { Text("WhatsApp") }
         Field("Subject", subject, { subject = it })
@@ -330,14 +424,154 @@ fun SupportPane(padding: androidx.compose.foundation.layout.PaddingValues, paren
             }
         }) { Text("Send") }
         if (note.isNotBlank()) Text(note)
+        Text("Your messages", style = MaterialTheme.typography.titleMedium)
         Load(key = "tickets-$parent", loader = { if (parent) app.repo.myTickets() else app.repo.employeeTickets() }) { items, _ ->
-            items.forEach { Text("${it.subject} · ${it.status}") }
+            if (items.isEmpty()) Text("No messages yet.")
+            items.forEach { ticket ->
+                Line(ticket.subject, friendlyStatus(ticket.status)) { openId = ticket.id }
+            }
+        }
+        if (!parent) CaregiverNotes()
+    }
+}
+
+@Composable
+private fun TicketThread(id: String, parent: Boolean, padding: androidx.compose.foundation.layout.PaddingValues, onBack: () -> Unit) {
+    val app = LocalApp.current
+    val scope = rememberCoroutineScope()
+    var reply by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    Load(key = "thread-$id", loader = { if (parent) app.repo.myTicket(id) else app.repo.employeeTicketDetail(id) }) { detail, refresh ->
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(detail.ticket.subject, style = MaterialTheme.typography.headlineMedium)
+            StatusChip(detail.ticket.status)
+            detail.messages.forEach { msg ->
+                SoftCard {
+                    Text(msg.senderName, style = MaterialTheme.typography.titleSmall)
+                    Text(msg.body)
+                    Text(msg.createdAt.stamp(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Field("Reply", reply, { reply = it })
+            Button(onClick = {
+                scope.launch {
+                    try {
+                        if (parent) app.repo.replyTicket(id, reply) else app.repo.employeeReply(id, reply)
+                        reply = ""
+                        note = "Reply sent."
+                        refresh()
+                    } catch (e: Exception) {
+                        note = e.message ?: "Could not reply"
+                    }
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Send reply") }
+            if (note.isNotBlank()) Text(note)
+            TextButton(onClick = onBack) { Text("Back") }
         }
     }
 }
 
 @Composable
-private fun ClientAccount(padding: androidx.compose.foundation.layout.PaddingValues) {
+private fun CaregiverNotes() {
+    val app = LocalApp.current
+    val scope = rememberCoroutineScope()
+    var items by remember { mutableStateOf<List<NotificationDto>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        items = runCatching { app.repo.notifications() }.getOrDefault(emptyList())
+    }
+    Text("Notifications", style = MaterialTheme.typography.titleMedium)
+    if (items.isEmpty()) Text("You're up to date.")
+    items.forEach { note ->
+        SoftCard {
+            Text(note.title, style = MaterialTheme.typography.titleMedium)
+            Text(note.body)
+            if (!note.read) {
+                TextButton(onClick = {
+                    scope.launch {
+                        runCatching { app.repo.markRead(note.id) }
+                        items = items.map { if (it.id == note.id) it.copy(read = true) else it }
+                    }
+                }) { Text("Mark read") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhotoPair(arrived: String?, left: String?) {
+    if (arrived.isNullOrBlank() && left.isNullOrBlank()) return
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!arrived.isNullOrBlank()) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Arrived", style = MaterialTheme.typography.labelLarge)
+                RemoteImage(arrived, Modifier.fillMaxWidth().height(140.dp))
+            }
+        }
+        if (!left.isNullOrBlank()) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Left", style = MaterialTheme.typography.labelLarge)
+                RemoteImage(left, Modifier.fillMaxWidth().height(140.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ParentAttendance(padding: androidx.compose.foundation.layout.PaddingValues, onBack: () -> Unit) {
+    val app = LocalApp.current
+    Load(key = "parent-attendance", loader = { app.repo.myAttendance() }) { items, _ ->
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Attendance", style = MaterialTheme.typography.headlineMedium)
+            Text("Daily updates shared with parents. Check-in and check-out use a live photo and the phone's location.")
+            if (items.isEmpty()) Text("Photos appear here after care has started.")
+            items.forEach { att ->
+                SoftCard {
+                    Text(att.workDate, style = MaterialTheme.typography.titleMedium)
+                    Text(att.employeeName)
+                    Text("In ${att.checkInAt?.clock() ?: "—"} · Out ${att.checkOutAt?.clock() ?: "—"}")
+                    StatusChip(att.status)
+                    PhotoPair(att.checkInPhotoUrl, att.checkOutPhotoUrl)
+                }
+            }
+            TextButton(onClick = onBack) { Text("Back") }
+        }
+    }
+}
+
+@Composable
+private fun ParentPayments(padding: androidx.compose.foundation.layout.PaddingValues, onBack: () -> Unit) {
+    val app = LocalApp.current
+    Load(key = "parent-payments", loader = { app.repo.myInvoices() to app.repo.myPayments() }) { pair, _ ->
+        val (invoices, payments) = pair
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Payments", style = MaterialTheme.typography.headlineMedium)
+            Text("You pay JOJO. JOJO pays the caregiver. You do not need to pay the caregiver separately.")
+            Text("Invoices", style = MaterialTheme.typography.titleMedium)
+            if (invoices.isEmpty()) Text("No invoice yet.")
+            invoices.forEach { invoice ->
+                SoftCard {
+                    Text(invoice.description.ifBlank { "Care invoice" }, style = MaterialTheme.typography.titleMedium)
+                    Text("${money(invoice.paidPaise)} paid of ${money(invoice.amountPaise)}")
+                    if (invoice.dueDate.isNotBlank()) Text("Due ${invoice.dueDate}")
+                    StatusChip(invoice.status)
+                }
+            }
+            Text("Payment History", style = MaterialTheme.typography.titleMedium)
+            if (payments.isEmpty()) Text("No payment recorded yet.")
+            payments.forEach { payment ->
+                SoftCard {
+                    Text(money(payment.amountPaise), style = MaterialTheme.typography.titleMedium)
+                    Text("${friendlyMethod(payment.method)} · ${payment.receivedAt.stamp()}")
+                    if (payment.note.isNotBlank()) Text(payment.note)
+                }
+            }
+            TextButton(onClick = onBack) { Text("Back") }
+        }
+    }
+}
+
+@Composable
+private fun ClientAccount(padding: androidx.compose.foundation.layout.PaddingValues, onPayments: () -> Unit, onAttendance: () -> Unit) {
     val app = LocalApp.current
     val scope = rememberCoroutineScope()
     val session by app.session.current.collectAsStateWithLifecycle()
@@ -350,7 +584,9 @@ private fun ClientAccount(padding: androidx.compose.foundation.layout.PaddingVal
         var baby by remember { mutableStateOf("") }
         var message by remember { mutableStateOf("") }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(session?.name ?: "Account", style = MaterialTheme.typography.headlineMedium)
+            Text("Profile", style = MaterialTheme.typography.headlineMedium)
+            Text(session?.name ?: "Your details", style = MaterialTheme.typography.titleLarge)
+            Text("Your details", style = MaterialTheme.typography.titleMedium)
             Info("Mobile", data.profile.phone)
             Info("Email", data.profile.email)
             Info("Baby", data.profile.babySummary)
@@ -371,10 +607,15 @@ private fun ClientAccount(padding: androidx.compose.foundation.layout.PaddingVal
             }) { Text("Save profile") }
             Field("Add a baby", baby, { baby = it })
             OutlinedButton(onClick = { scope.launch { runCatching { app.repo.addBaby(BabyWrite(baby)) }; message = "Baby added." } }) { Text("Add baby") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onAttendance, modifier = Modifier.weight(1f)) { Text("Attendance") }
+                OutlinedButton(onClick = onPayments, modifier = Modifier.weight(1f)) { Text("Payments") }
+            }
             Text("Invoices", style = MaterialTheme.typography.titleMedium)
-            data.invoices.forEach { Text("${it.description}\n${money(it.paidPaise)} paid of ${money(it.amountPaise)} · ${it.status}") }
-            Text("Notifications", style = MaterialTheme.typography.titleMedium)
-            data.recentAttendance.take(5).forEach { Text("${it.workDate} · ${it.status} · in ${it.checkInAt?.stamp() ?: "—"}") }
+            if (data.invoices.isEmpty()) Text("No invoice yet. You pay JOJO, and JOJO pays the caregiver.")
+            data.invoices.forEach { Text("${it.description}\n${money(it.paidPaise)} paid of ${money(it.amountPaise)} · ${friendlyStatus(it.status)}") }
+            Text("Recent visits", style = MaterialTheme.typography.titleMedium)
+            data.recentAttendance.take(5).forEach { Text("${it.workDate} · ${friendlyStatus(it.status)} · in ${it.checkInAt?.stamp() ?: "—"}") }
             if (message.isNotBlank()) Text(message)
             PasswordChange()
             TextButton(onClick = { scope.launch { runCatching { app.repo.logout() }; app.session.clear() } }) { Text("Sign out") }
@@ -402,4 +643,135 @@ fun PasswordChange() {
         }
     }) { Text("Change password") }
     if (message.isNotBlank()) Text(message)
+}
+
+private data class PublicCare(val title: String, val subtitle: String)
+
+private val PublicCareCards = listOf(
+    PublicCare("24hrs Nanny", "Live-in - 24x7 care"),
+    PublicCare("Day Nanny", "6-12hrs/day"),
+    PublicCare("Instant Nanny", "On Demand support"),
+    PublicCare("Japa Nanny", "Post Natal Care"),
+    PublicCare("Governess", "Engagement expert | English Speaking"),
+)
+
+private val ParentFaq = listOf(
+    "How does JOJO work?" to "Tell us what kind of childcare support your family needs. We help you find caregivers who fit your requirements, support you through the selection process and stay involved after you start the engagement.\n\nJOJO manages the caregiver payment, provides ongoing support and helps with replacement when required.",
+    "How do I choose the right caregiver for my family?" to "Start with your child's age, your daily routine and the kind of support you need.\n\nYou can choose from Day Nanny, 24×7 Nanny, Japa Nanny, Governess and Instant Nanny services. If you are unsure, we can help you understand which option would work best for your family.",
+    "Are JOJO caregivers verified?" to "Most caregivers on JOJO are pre-vetted before they are introduced to families.\n\nFor caregivers who require additional verification, JOJO follows its standard background verification process after the caregiver is selected.",
+    "Can I speak to a caregiver before selecting her?" to "Yes. We want you to feel comfortable with the person caring for your child.\n\nYou can speak to the caregiver, understand her experience and discuss your family's routine before deciding whether you want to go ahead.",
+    "Can I reject a caregiver if I don't feel comfortable?" to "Yes. You should feel comfortable with the caregiver looking after your child.\n\nIf someone does not feel right for your family, tell us. We will help you understand the next step.",
+    "What happens after I select a caregiver?" to "JOJO completes the required onboarding and verification steps, helps you start the engagement and remains available after the caregiver joins.\n\nYou do not have to figure everything out on your own.",
+    "What happens if my caregiver doesn't work out?" to "Tell us as soon as you see a problem. We will first understand what has happened and help you work through it.\n\nWhere replacement support applies, JOJO will help you find another suitable caregiver.",
+    "How does pricing work?" to "The price is shown on the plan before you send the request. You pay JOJO. JOJO pays the caregiver, so you do not need to pay the caregiver separately.",
+)
+
+@Composable
+fun ParentMarketing(onHire: () -> Unit) {
+    Text("Choose your Care", style = MaterialTheme.typography.headlineMedium)
+    Text("The price is shown before you confirm.")
+    PublicCareCards.forEach { card ->
+        CareChoiceCard(card.title, card.subtitle, null, card.title == "Governess", onHire)
+    }
+    GovernessPitch(null, onHire)
+    HireWithConfidence()
+    ParentHirePath()
+    ParentFaqs()
+}
+
+@Composable
+private fun CareChoiceCard(title: String, subtitle: String, price: String?, premium: Boolean, onClick: () -> Unit) {
+    SoftCard(lifted = true, onClick = onClick) {
+        if (premium) PremiumChip()
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleLarge)
+                Text(subtitle, color = MaterialTheme.colorScheme.primary)
+                if (!price.isNullOrBlank()) Text(price, color = PriceGreen, style = MaterialTheme.typography.titleMedium)
+            }
+            if (premium) GovernessMarks() else CareGlyph(title, Modifier.size(72.dp))
+        }
+    }
+}
+
+@Composable
+private fun GovernessPitch(price: String?, onHire: () -> Unit) {
+    SoftCard(lifted = true) {
+        PremiumChip()
+        Text("Governess", style = MaterialTheme.typography.headlineSmall)
+        Text("Premium Educated Nanny", style = MaterialTheme.typography.titleLarge)
+        Text("Engagement expert | English Speaking", color = MaterialTheme.colorScheme.primary)
+        if (!price.isNullOrBlank()) Text(price, color = PriceGreen, style = MaterialTheme.typography.titleMedium)
+        Text("What they do?", style = MaterialTheme.typography.titleMedium)
+        GovernessMarks()
+        Text("Screen free Engagement Expert")
+        Text("Top rated extensively trained")
+        Text("English Speaking Professional")
+        Button(onClick = onHire, modifier = Modifier.fillMaxWidth()) { Text("Hire a nanny") }
+    }
+}
+
+@Composable
+private fun HireWithConfidence() {
+    Text("Everything you need", style = MaterialTheme.typography.headlineSmall)
+    Text("to hire with Confidence", style = MaterialTheme.typography.headlineSmall)
+    Text("Every JOJO nanny is background verified, professionally trained, and backed by dedicated support — so you can hire without second-guessing.")
+    listOf("Background Verified", "Dedicated Support", "Replacement Support", "Professionally Trained").forEach { item ->
+        SoftCard { Text(item, style = MaterialTheme.typography.titleMedium) }
+    }
+}
+
+@Composable
+fun ParentHirePath() {
+    HowItWorks()
+}
+
+@Composable
+private fun ParentFaqs() {
+    var open by remember { mutableStateOf(0) }
+    Text("Frequently Asked Questions", style = MaterialTheme.typography.headlineSmall)
+    ParentFaq.forEachIndexed { index, (question, answer) ->
+        SoftCard(onClick = { open = if (open == index) -1 else index }) {
+            Text(question, style = MaterialTheme.typography.titleMedium)
+            if (open == index) Text(answer)
+        }
+    }
+}
+
+@Composable
+private fun LivingWithYou() {
+    Text("She stays in your home", style = MaterialTheme.typography.titleMedium)
+    Text("Live-in care covers the day and the night. Rest, meals, and a weekly break are agreed before she starts.")
+}
+
+@Composable
+private fun ContractBrief() {
+    Text("Before you send the request", style = MaterialTheme.typography.titleMedium)
+    Text("You pay JOJO. JOJO pays the caregiver. Profiles come next, and care starts only after you have talked and confirmed.")
+}
+
+private fun careSubtitle(service: ServiceDto) = when (service.id) {
+    "svc-live-in" -> "Live-in - 24x7 care"
+    "svc-day" -> "6-12hrs/day"
+    "svc-instant" -> "On Demand support"
+    "svc-japa" -> "Post Natal Care"
+    "svc-governess" -> "Engagement expert | English Speaking"
+    else -> service.durationLabel
+}
+
+private fun careTagline(service: ServiceDto): String? = when (service.id) {
+    "svc-live-in" -> "Day and night with your child"
+    "svc-day" -> "Make the day safe and fun"
+    "svc-instant" -> "Premium childcare at your doorstep"
+    "svc-japa" -> "Expert hands to raise your baby"
+    "svc-governess" -> "Leave your kid in best hands"
+    else -> null
+}
+
+private fun livesIn(service: ServiceDto) = service.id == "svc-live-in" || service.id == "svc-japa"
+
+private fun priceLine(service: ServiceDto): String? {
+    val plan = service.plans.filter { it.active }.minByOrNull { it.pricePaise } ?: return null
+    val amount = carePrice(plan.pricePaise, plan.billingUnit)
+    return if (service.id == "svc-governess") "Starts $amount" else amount
 }

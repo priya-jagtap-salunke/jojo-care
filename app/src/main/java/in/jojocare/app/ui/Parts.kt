@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -35,15 +36,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
 import `in`.jojocare.app.R
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.coroutines.coroutineContext
 
 @Composable
 fun JojoLogo(modifier: Modifier = Modifier, compact: Boolean = false) {
@@ -69,11 +78,15 @@ fun <T> Load(key: Any?, loader: suspend () -> T, content: @Composable (T, () -> 
     var tick by remember(key) { mutableIntStateOf(0) }
     var state by remember(key, tick) { mutableStateOf<UiState<T>>(UiState.Loading) }
     LaunchedEffect(key, tick) {
-        state = try {
-            UiState.Ok(loader())
+        val result = try {
+            UiState.Ok(withContext(Dispatchers.IO) { loader() })
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            UiState.Err(e.message ?: "Something went wrong")
+            if (!coroutineContext.isActive) throw CancellationException(e.message, e)
+            UiState.Err(e.userMessage())
         }
+        if (coroutineContext.isActive) state = result
     }
     when (val current = state) {
         UiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -102,6 +115,11 @@ fun Field(label: String, value: String, onChange: (String) -> Unit, modifier: Mo
 }
 
 @Composable
+fun NoteLines(text: String) {
+    text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }.forEach { Text("• $it") }
+}
+
+@Composable
 fun Info(label: String, value: String?) {
     if (value.isNullOrBlank()) return
     Column(Modifier.padding(vertical = 4.dp)) {
@@ -111,13 +129,22 @@ fun Info(label: String, value: String?) {
 }
 
 @Composable
-fun SoftCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun SoftCard(
+    modifier: Modifier = Modifier,
+    lifted: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(24.dp)
+    val tap = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(24.dp))
+            .then(if (lifted) Modifier.shadow(6.dp, shape) else Modifier)
+            .clip(shape)
+            .border(1.dp, MaterialTheme.colorScheme.outline, shape)
             .background(MaterialTheme.colorScheme.surface)
+            .then(tap)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         content = content,
@@ -127,7 +154,7 @@ fun SoftCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
 @Composable
 fun HireSteps(status: String, modifier: Modifier = Modifier) {
     val order = listOf("REQUESTED", "PROFILES_SHARED", "INTERVIEW", "CONFIRMED", "ACTIVE")
-    val labels = listOf("Request", "Profiles", "Talk", "Confirm", "Starts")
+    val labels = listOf("Choose", "Profiles", "Talk", "Confirm", "Starts")
     val index = when (status) {
         "REPLACEMENT_REQUESTED" -> 4
         else -> order.indexOf(status)
@@ -152,6 +179,146 @@ fun HireSteps(status: String, modifier: Modifier = Modifier) {
     }
 }
 
+private enum class CareKind { Crib, Stroller, Scooter, Duck, Governess, Other }
+
+private fun careKind(name: String): CareKind {
+    val n = name.lowercase()
+    return when {
+        "governess" in n -> CareKind.Governess
+        "instant" in n -> CareKind.Scooter
+        "japa" in n -> CareKind.Duck
+        "24" in n || "live" in n -> CareKind.Crib
+        "day" in n -> CareKind.Stroller
+        else -> CareKind.Other
+    }
+}
+
+fun isGoverness(name: String) = careKind(name) == CareKind.Governess
+
+@Composable
+fun CareGlyph(name: String, modifier: Modifier = Modifier) {
+    val art = when (careKind(name)) {
+        CareKind.Crib -> R.drawable.care_crib
+        CareKind.Stroller -> R.drawable.care_stroller
+        CareKind.Duck -> R.drawable.care_duck
+        else -> null
+    }
+    if (art != null) {
+        Image(
+            painterResource(art),
+            contentDescription = null,
+            modifier = modifier,
+            contentScale = ContentScale.Fit,
+        )
+    } else if (careKind(name) == CareKind.Scooter) {
+        Box(modifier, contentAlignment = Alignment.Center) {
+            Text("🛵", style = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Default))
+        }
+    } else if (careKind(name) == CareKind.Governess) {
+        GovernessMarks(modifier)
+    }
+}
+
+@Composable
+fun GovernessMarks(modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        listOf(
+            R.drawable.care_pinwheel to "Screen-free engagement",
+            R.drawable.care_suitcase to "Extensively trained",
+            R.drawable.care_blocks to "English speaking",
+        ).forEach { (art, label) ->
+            Image(
+                painterResource(art),
+                contentDescription = label,
+                modifier = Modifier.size(40.dp),
+                contentScale = ContentScale.Fit,
+            )
+        }
+    }
+}
+
+@Composable
+fun PremiumChip() {
+    Text(
+        "Premium",
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+fun ServiceStickers(modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf(
+                "24-hour Live-in" to "24hrs",
+                "Day Nanny" to "Day",
+                "Instant Nanny" to "Instant",
+                "Japa Nanny" to "Japa",
+            ).forEach { (name, label) ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                    CareGlyph(name, Modifier.size(64.dp))
+                    Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PremiumChip()
+            Text("Governess", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            GovernessMarks()
+        }
+    }
+}
+
+@Composable
+fun HowItWorks(modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("How it Works?", style = MaterialTheme.typography.headlineSmall)
+        Text("Hire with confidence", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+        ServiceStickers()
+        listOf(
+            "1. Choose a Service" to "Select Day Nanny, 24x7 Nanny, Japa, or another caregiving service.",
+            "2. Select Profiles" to "Browse handpicked caregiver profiles matched to your preferences.",
+            "3. Talk to Your Nanny" to "Meet your shortlisted caregiver over a video call before making your choice.",
+            "4. Your Nanny Starts" to "Once you confirm, your nanny starts on the scheduled date.",
+        ).forEach { (title, detail) ->
+            SoftCard(lifted = true) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+fun HireConfidence(modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Everything you need", style = MaterialTheme.typography.headlineSmall)
+        Text("to hire with confidence", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+        Text("Every caregiver is background verified, professionally trained, and backed by dedicated support, so you can hire without second-guessing.")
+        listOf(
+            listOf("Background verified", "Dedicated support"),
+            listOf("Replacement support", "Professionally trained"),
+        ).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { label ->
+                    SoftCard(Modifier.weight(1f), lifted = true) {
+                        Text(label, style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun RemoteImage(path: String?, modifier: Modifier = Modifier) {
     if (path.isNullOrBlank()) return
@@ -159,6 +326,16 @@ fun RemoteImage(path: String?, modifier: Modifier = Modifier) {
     val base = app.session.baseUrl.value.trimEnd('/')
     val url = if (path.startsWith("http")) path else base + path
     AsyncImage(model = url, imageLoader = app.images, contentDescription = null, modifier = modifier.clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
+}
+
+private fun Throwable.userMessage(): String {
+    val text = generateSequence(this) { it.cause }
+        .take(8)
+        .mapNotNull { err -> err.message?.trim()?.takeIf { it.isNotEmpty() } }
+        .firstOrNull()
+    if (!text.isNullOrEmpty()) return if (text.length > 200) text.take(200).trim() + "…" else text
+    val name = javaClass.simpleName.ifBlank { "Error" }
+    return "Could not load ($name). Try again."
 }
 
 fun shareBytes(context: Context, name: String, bytes: ByteArray, mime: String) {

@@ -125,7 +125,7 @@ fun CaptureScreen(item: ScheduleItem, purpose: String, consented: Boolean, onDon
                             }
                             WorkClock.startedAt = 0
                         }
-                        message = "Saved. Status: ${saved.status}. A shift is complete only after both photos are accepted."
+                        message = "Saved. ${friendlyStatus(saved.status)}. A shift is complete only after both photos are accepted."
                         showCamera = false
                     } catch (e: Exception) {
                         message = e.message ?: "Upload failed"

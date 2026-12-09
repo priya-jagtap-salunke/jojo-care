@@ -2,10 +2,8 @@ package `in`.jojocare.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -48,22 +46,10 @@ fun AuthApp() {
 private fun Landing(onAdmin: () -> Unit, onClient: () -> Unit, onEmployee: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         JojoLogo()
-        Text("Hire care with confidence", style = MaterialTheme.typography.headlineMedium)
-        Text("Choose a service, review caregiver profiles, talk before you decide, then care starts at home. JOJO tracks attendance and pays the caregiver, so the family does not have to.")
-        Text("Verified caregivers  ·  Trained for the role  ·  Backup if someone cannot come")
-        Spacer(Modifier.height(4.dp))
-        listOf(
-            "1" to "Choose a service" to "Day, live-in, instant visit, japa, or governess.",
-            "2" to "Review profiles" to "We share caregivers who match your home and hours.",
-            "3" to "Talk first" to "Speak with the person before anyone starts.",
-            "4" to "Care starts" to "After you confirm, check-in, photos, and pay stay in the app.",
-        ).forEach { (step, detail) ->
-            SoftCard {
-                Text("${step.first}   ${step.second}", style = MaterialTheme.typography.titleMedium)
-                Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        Button(onClick = onClient, modifier = Modifier.fillMaxWidth()) { Text("I'm a parent") }
+        Text("Hire a trusted nanny", style = MaterialTheme.typography.headlineMedium)
+        Text("Professionally trained & verified", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = onClient, modifier = Modifier.fillMaxWidth()) { Text("Hire a nanny") }
+        ParentMarketing(onHire = onClient)
         OutlinedButton(onClick = onEmployee, modifier = Modifier.fillMaxWidth()) { Text("I'm a caregiver") }
         TextButton(onClick = onAdmin) { Text("Admin") }
     }

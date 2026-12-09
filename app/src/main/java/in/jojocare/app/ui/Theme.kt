@@ -115,11 +115,44 @@ fun friendlyStatus(status: String): String = when (status) {
     "COMPLETE" -> "Complete"
     "INCOMPLETE" -> "Incomplete"
     "APPROVED" -> "Approved"
+    "REJECTED" -> "Rejected"
+    "OPEN" -> "Open"
+    "CLOSED" -> "Closed"
+    "NONE" -> "No invoice yet"
+    "SHORTLISTED" -> "Shortlisted"
+    "DRAFT" -> "Draft"
     else -> status.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
 }
 
+fun friendlyLeave(type: String): String = when (type) {
+    "PAID" -> "Paid leave"
+    "UNPAID" -> "Unpaid leave"
+    "SICK" -> "Sick leave"
+    else -> friendlyStatus(type)
+}
+
+fun friendlyPay(kind: String): String = when (kind) {
+    "ADVANCE" -> "Advance"
+    "BONUS" -> "Bonus"
+    "DEDUCTION" -> "Deduction"
+    "MONTHLY" -> "Monthly pay"
+    "HOURLY" -> "Hourly pay"
+    "DAILY" -> "Daily pay"
+    else -> friendlyStatus(kind)
+}
+
+fun friendlyMethod(method: String): String = when (method) {
+    "CASH" -> "Cash"
+    "UPI" -> "UPI"
+    "BANK" -> "Bank transfer"
+    "CARD" -> "Card"
+    else -> friendlyStatus(method)
+}
+
+val PriceGreen = Color(0xFF2E7D57)
+
 fun statusColor(status: String): Color = when (status) {
-    "ACTIVE", "APPROVED", "COMPLETE", "PAID", "VERIFIED", "CONFIRMED" -> Color(0xFF2E7D57)
+    "ACTIVE", "APPROVED", "COMPLETE", "PAID", "VERIFIED", "CONFIRMED" -> PriceGreen
     "PENDING", "REQUESTED", "PROFILES_SHARED", "INTERVIEW", "PARTIAL", "INCOMPLETE", "REPLACEMENT_REQUESTED", "DRAFT" -> Color(0xFF9A6A2F)
     "CANCELLED", "REJECTED", "INACTIVE", "ARCHIVED", "REFUND_DUE" -> Color(0xFF9E3B3B)
     else -> Color(0xFF5C534E)

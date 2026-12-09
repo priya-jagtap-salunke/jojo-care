@@ -3,6 +3,7 @@ package `in`.jojocare.app.ui
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,8 +12,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,7 +44,6 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EmployeeApp() {
-    val app = LocalApp.current
     var tab by remember { mutableStateOf("today") }
     var capture by remember { mutableStateOf<Triple<ScheduleItem, String, Boolean>?>(null) }
     if (capture != null) {
@@ -54,9 +54,9 @@ fun EmployeeApp() {
         NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
             listOf(
                 Triple("today", Icons.Outlined.Today, "Today"),
-                Triple("schedule", Icons.Outlined.CalendarMonth, "Week"),
+                Triple("schedule", Icons.Outlined.CalendarMonth, "Schedule"),
                 Triple("salary", Icons.Outlined.Payments, "Pay"),
-                Triple("alerts", Icons.Outlined.Notifications, "Alerts"),
+                Triple("help", Icons.Outlined.SupportAgent, "Help"),
                 Triple("account", Icons.Outlined.AccountCircle, "Account"),
             ).forEach { (id, icon, label) ->
                 NavigationBarItem(selected = tab == id, onClick = { tab = id }, icon = { Icon(icon, null) }, label = { Text(label) })
@@ -66,7 +66,7 @@ fun EmployeeApp() {
         when (tab) {
             "schedule" -> SchedulePane(padding)
             "salary" -> SalaryPane(padding)
-            "alerts" -> AlertPane(padding)
+            "help" -> SupportPane(padding, parent = false)
             "account" -> EmployeeAccount(padding)
             else -> TodayPane(padding) { item, mode, consented -> capture = Triple(item, mode, consented) }
         }
@@ -82,7 +82,7 @@ private fun TodayPane(padding: androidx.compose.foundation.layout.PaddingValues,
             JojoLogo(compact = true)
             Text("Today", style = MaterialTheme.typography.headlineMedium)
             Text(data.profile.fullName)
-            Text("Check in with a live photo when you reach the home. JOJO records the time and pays from these visits.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Check in and out with a live photo and this phone's location. The family pays JOJO, and JOJO pays you from these visits.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!data.monitoringConsented) Text("Screen-time monitoring is off. You can still check in. Turn it on from Account if you agree to the policy.")
             if (data.today.isEmpty()) Text("No family is assigned for today.")
             data.today.forEach { item ->
@@ -116,10 +116,18 @@ private fun SchedulePane(padding: androidx.compose.foundation.layout.PaddingValu
     val app = LocalApp.current
     val today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"))
     Load(key = "schedule", loader = { app.repo.schedule(today.toString(), today.plusDays(6).toString()) }) { items, _ ->
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp)) {
-            Text("Next 7 days", style = MaterialTheme.typography.headlineMedium)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Schedule", style = MaterialTheme.typography.headlineMedium)
+            Text("The next 7 days.")
             if (items.isEmpty()) Text("No assignments in this week.")
-            items.forEach { Text("${it.workDate.ifBlank { it.startDate }} · ${it.clientName} · ${it.shiftStart}–${it.shiftEnd}") }
+            items.forEach { item ->
+                SoftCard {
+                    Text(item.workDate.ifBlank { item.startDate }, style = MaterialTheme.typography.titleMedium)
+                    Text("${item.clientName} · ${item.serviceName}")
+                    Text("${item.shiftStart}–${item.shiftEnd}")
+                    item.attendance?.let { StatusChip(it.status) }
+                }
+            }
         }
     }
 }
@@ -132,41 +140,35 @@ private fun SalaryPane(padding: androidx.compose.foundation.layout.PaddingValues
     Load(key = "salary", loader = { app.repo.salary() }) { data, _ ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Pay", style = MaterialTheme.typography.headlineMedium)
-            Text("Families pay JOJO. JOJO pays you, including any advance an admin records. You do not collect salary at the home.")
-            Text("${data.policy.name} · ${data.policy.salaryType}")
+            Text("Families pay JOJO. JOJO pays you. You do not collect salary at the home. An admin records any advance, and it is taken off what JOJO pays you.")
+            Text("${data.policy.name} · ${friendlyPay(data.policy.salaryType)}")
             data.currentEstimate?.let {
                 SoftCard {
                     Text("This month, before approval", style = MaterialTheme.typography.titleMedium)
                     Text(money(it.netPaise), style = MaterialTheme.typography.headlineMedium)
                     Text("${it.approvedFullDays} full days, ${it.approvedHalfDays} partial days")
+                    if (it.advancePaise > 0) Text("Advance counted: ${money(it.advancePaise)}")
                     Text("Incomplete shifts are not included.")
                 }
+            }
+            Text("Advances recorded by admin", style = MaterialTheme.typography.titleMedium)
+            val advances = data.adjustments.filter { it.kind == "ADVANCE" }
+            if (advances.isEmpty()) Text("No advance recorded.")
+            advances.forEach { item ->
+                Text("${item.month}/${item.year} · ${money(item.amountPaise)}${if (item.note.isNotBlank()) " · ${item.note}" else ""}")
+            }
+            val other = data.adjustments.filter { it.kind != "ADVANCE" }
+            if (other.isNotEmpty()) {
+                Text("Other adjustments", style = MaterialTheme.typography.titleMedium)
+                other.forEach { item -> Text("${friendlyPay(item.kind)} · ${money(item.amountPaise)}") }
             }
             Text("Approved slips", style = MaterialTheme.typography.titleMedium)
             if (data.slips.isEmpty()) Text("No approved slip yet.")
             data.slips.forEach { slip ->
                 SoftCard {
                     Text("${slip.month}/${slip.year} · ${money(slip.netPaise)}")
+                    if (slip.advancePaise > 0) Text("Advance ${money(slip.advancePaise)}")
                     Button(onClick = { scope.launch { runCatching { shareBytes(context, "jojo-slip.pdf", app.repo.slipPdf(slip.id, false), "application/pdf") } } }) { Text("Salary slip") }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AlertPane(padding: androidx.compose.foundation.layout.PaddingValues) {
-    val app = LocalApp.current
-    val scope = rememberCoroutineScope()
-    Load(key = "alerts", loader = { app.repo.notifications() }) { items, refresh ->
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp)) {
-            Text("Notifications", style = MaterialTheme.typography.headlineMedium)
-            if (items.isEmpty()) Text("You're up to date.")
-            items.forEach { note ->
-                SoftCard {
-                    Text(note.title, style = MaterialTheme.typography.titleMedium)
-                    Text(note.body)
-                    if (!note.read) TextButton(onClick = { scope.launch { app.repo.markRead(note.id); refresh() } }) { Text("Mark read") }
                 }
             }
         }
@@ -221,9 +223,16 @@ private fun LeaveForm() {
     var reason by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     Text("Leave", style = MaterialTheme.typography.titleMedium)
+    Text("Ask before the dates. An admin approves the request.")
     Field("Start YYYY-MM-DD", start, { start = it })
     Field("End YYYY-MM-DD", end, { end = it })
-    Field("Type PAID, UNPAID, or SICK", type, { type = it })
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("PAID" to "Paid", "UNPAID" to "Unpaid", "SICK" to "Sick").forEach { (code, label) ->
+            TextButton(onClick = { type = code }) {
+                Text(label, color = if (type == code) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
     Field("Reason", reason, { reason = it })
     OutlinedButton(onClick = {
         scope.launch {
@@ -237,7 +246,7 @@ private fun LeaveForm() {
     }) { Text("Request leave") }
     if (message.isNotBlank()) Text(message)
     Load(key = "leaves", loader = { app.repo.myLeaves() }) { items, _ ->
-        items.forEach { Text("${it.startDate} to ${it.endDate} · ${it.type} · ${it.status}") }
+        items.forEach { Text("${it.startDate} to ${it.endDate} · ${friendlyLeave(it.type)} · ${friendlyStatus(it.status)}") }
     }
 }
 

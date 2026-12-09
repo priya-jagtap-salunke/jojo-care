@@ -54,6 +54,18 @@ fun unitLabel(unit: String) = when (unit) {
     else -> unit.lowercase()
 }
 
+fun carePrice(paise: Long, unit: String): String {
+    val abs = kotlin.math.abs(paise)
+    val amount = if (abs % 100L == 0L) "₹${group(abs / 100)}" else money(paise)
+    val suffix = when (unit) {
+        "MONTH" -> "/month"
+        "VISIT" -> "/visit"
+        "DAY" -> "/day"
+        else -> "/${unitLabel(unit)}"
+    }
+    return amount + suffix
+}
+
 fun metersBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
     val radius = 6_371_000.0
     val p1 = Math.toRadians(lat1)
