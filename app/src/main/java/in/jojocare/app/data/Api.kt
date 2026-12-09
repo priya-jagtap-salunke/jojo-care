@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -189,23 +190,21 @@ class ApiClient(private val session: SessionStore) {
     }
 
     @PublishedApi
-    internal suspend fun execute(request: Request, retried: Boolean = false): String {
+    internal suspend fun execute(request: Request, retried: Boolean = false): String = withContext(Dispatchers.IO) {
         try {
-            http.newCall(request).await().use { response ->
+            val outcome = http.newCall(request).await().use { response ->
                 val text = response.body?.string().orEmpty()
                 if (response.code == 401 && !retried && !skipRefresh(request.url.encodedPath)) {
-                    if (refresh()) {
-                        val again = request.newBuilder().header("Authorization", "Bearer ${TokenHolder.access}").build()
-                        return execute(again, true)
-                    }
+                    if (refresh()) return@use null
                     session.clear()
                 }
                 if (!response.isSuccessful) {
                     val message = runCatching { json.decodeFromString<ErrorBody>(text).error }.getOrDefault(text.ifBlank { "Request failed" })
                     throw ApiException(response.code, message)
                 }
-                return text
+                text
             }
+            outcome ?: execute(request.newBuilder().header("Authorization", "Bearer ${TokenHolder.access}").build(), true)
         } catch (e: CancellationException) {
             throw e
         } catch (e: ApiException) {
@@ -228,31 +227,33 @@ class ApiClient(private val session: SessionStore) {
         return next.isTransientFailure()
     }
 
-    private suspend fun executeBytes(request: Request): ByteArray {
+    private suspend fun executeBytes(request: Request): ByteArray = withContext(Dispatchers.IO) {
         http.newCall(request).await().use { response ->
             val bytes = response.body?.bytes() ?: byteArrayOf()
             if (!response.isSuccessful) {
                 val message = runCatching { json.decodeFromString<ErrorBody>(bytes.decodeToString()).error }.getOrDefault("Download failed")
                 throw ApiException(response.code, message)
             }
-            return bytes
+            return@use bytes
         }
     }
 
-    private suspend fun refresh(): Boolean = mutex.withLock {
-        val token = TokenHolder.refresh ?: return false
-        return try {
-            val request = Request.Builder().url(url("/api/v1/auth/refresh"))
-                .post(json.encodeToString(RefreshBody(token)).toRequestBody("application/json".toMediaType()))
-                .build()
-            http.newCall(request).await().use { response ->
-                val text = response.body?.string().orEmpty()
-                if (!response.isSuccessful) return@use false
-                session.signIn(json.decodeFromString<AuthResponse>(text))
-                true
+    private suspend fun refresh(): Boolean = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val token = TokenHolder.refresh ?: return@withLock false
+            try {
+                val request = Request.Builder().url(url("/api/v1/auth/refresh"))
+                    .post(json.encodeToString(RefreshBody(token)).toRequestBody("application/json".toMediaType()))
+                    .build()
+                http.newCall(request).await().use { response ->
+                    val text = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) return@use false
+                    session.signIn(json.decodeFromString<AuthResponse>(text))
+                    true
+                }
+            } catch (_: Exception) {
+                false
             }
-        } catch (_: Exception) {
-            false
         }
     }
 }

@@ -126,9 +126,19 @@ private fun RegisterScreen(onBack: () -> Unit) {
         Field("PIN code", pin, { pin = it })
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         Button(onClick = {
+            error = ""
+            val typedName = name.trim()
+            val typedPhone = phone.trim()
+            val typedEmail = email.trim()
+            val typedPassword = password
+            val typedAddress = address.trim()
+            val typedCity = city.trim()
+            val typedPin = pin.trim()
             app.scope.launch {
                 try {
-                    app.session.signIn(app.repo.register(RegisterBody(name, phone, email, password, address, city, pin)))
+                    app.session.signIn(
+                        app.repo.register(RegisterBody(typedName, typedPhone, typedEmail, typedPassword, typedAddress, typedCity, typedPin)),
+                    )
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
