@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -66,6 +67,7 @@ fun CaptureScreen(item: ScheduleItem, purpose: String, consented: Boolean, onDon
     var message by remember { mutableStateOf("Your live photo, GPS location, and the server time are stored for this shift and shared with the family and JOJO CARE admin.") }
     var location by remember { mutableStateOf<Location?>(null) }
     var showCamera by remember { mutableStateOf(false) }
+    BackHandler(showCamera) { showCamera = false }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         if (granted[Manifest.permission.CAMERA] == true && granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
             scope.launch {

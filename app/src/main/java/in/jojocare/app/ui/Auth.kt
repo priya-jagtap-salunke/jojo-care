@@ -1,5 +1,6 @@
 package `in`.jojocare.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +28,9 @@ import kotlinx.coroutines.launch
 fun AuthApp() {
     val app = LocalApp.current
     var screen by remember { mutableStateOf("landing") }
+    BackHandler(screen != "landing") {
+        screen = if (screen == "register" || screen == "reset") "client" else "landing"
+    }
     when (screen) {
         "admin" -> PasswordLogin("Admin sign in", "Work email", onBack = { screen = "landing" }) { email, password ->
             app.repo.adminLogin(email, password)

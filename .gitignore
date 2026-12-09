@@ -5,7 +5,6 @@ local.properties
 .idea/
 .cxx/
 captures/
-data/
 *.h2.db
 *.lock.db
 *.trace.db

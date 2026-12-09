@@ -1,6 +1,7 @@
 package `in`.jojocare.app.ui
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,6 +47,9 @@ import kotlinx.coroutines.launch
 fun EmployeeApp() {
     var tab by remember { mutableStateOf("today") }
     var capture by remember { mutableStateOf<Triple<ScheduleItem, String, Boolean>?>(null) }
+    BackHandler(capture != null || tab != "today") {
+        if (capture != null) capture = null else tab = "today"
+    }
     if (capture != null) {
         CaptureScreen(capture!!.first, capture!!.second, capture!!.third) { capture = null }
         return

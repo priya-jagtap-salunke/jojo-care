@@ -19,9 +19,16 @@ object AppConfig {
     val devReturnOtp: Boolean = env != "production" && !System.getenv("DEV_RETURN_OTP").equals("false", true)
     val uploadDir: Path = Path.of(System.getenv("UPLOAD_DIR") ?: "data/uploads").toAbsolutePath()
     val dataDir: Path = Path.of(System.getenv("DATA_DIR") ?: "data").toAbsolutePath()
-    val jdbcUrl: String = System.getenv("JDBC_URL") ?: "jdbc:h2:file:${dataDir.resolve("jojo").toString().replace('\\', '/')};DB_CLOSE_ON_EXIT=FALSE"
-    val jdbcUser: String = System.getenv("JDBC_USER") ?: if (jdbcUrl.startsWith("jdbc:postgresql")) "jojo" else "sa"
-    val jdbcPassword: String = System.getenv("JDBC_PASSWORD") ?: if (jdbcUrl.startsWith("jdbc:postgresql")) "jojo" else ""
+    private val parsedDatabase = System.getenv("DATABASE_URL")?.let { jdbcFromDatabaseUrl(it) }
+    val jdbcUrl: String = System.getenv("JDBC_URL")?.takeIf { it.isNotBlank() }
+        ?: parsedDatabase?.first
+        ?: "jdbc:h2:file:${dataDir.resolve("jojo").toString().replace('\\', '/')};DB_CLOSE_ON_EXIT=FALSE"
+    val jdbcUser: String = System.getenv("JDBC_USER")?.takeIf { it.isNotBlank() }
+        ?: parsedDatabase?.second
+        ?: if (jdbcUrl.startsWith("jdbc:postgresql")) "jojo" else "sa"
+    val jdbcPassword: String = System.getenv("JDBC_PASSWORD")?.takeIf { it.isNotBlank() }
+        ?: parsedDatabase?.third
+        ?: if (jdbcUrl.startsWith("jdbc:postgresql")) "jojo" else ""
     val maxAccuracyMeters: Float = System.getenv("ATTENDANCE_MAX_ACCURACY_METERS")?.toFloatOrNull() ?: 80f
     val adminEmail: String = (System.getenv("ADMIN_EMAIL") ?: "admin@jojocare.in").trim().lowercase()
     val adminInitialPassword: String = System.getenv("ADMIN_INITIAL_PASSWORD") ?: if (env == "production") "" else "JojoAdmin@2026"
@@ -33,6 +40,29 @@ object AppConfig {
         if (otpPepper.contains("dev-otp")) error("Set OTP_PEPPER before running in production.")
         if (jdbcUrl.startsWith("jdbc:h2")) error("Production requires PostgreSQL. Set JDBC_URL.")
     }
+}
+
+private fun jdbcFromDatabaseUrl(raw: String): Triple<String, String, String>? {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return null
+    val uri = try {
+        java.net.URI(trimmed)
+    } catch (_: Exception) {
+        return null
+    }
+    val scheme = uri.scheme?.lowercase() ?: return null
+    if (scheme != "postgres" && scheme != "postgresql") return null
+    val host = uri.host ?: return null
+    val userInfo = uri.rawUserInfo ?: return null
+    val colon = userInfo.indexOf(':')
+    if (colon <= 0) return null
+    val user = java.net.URLDecoder.decode(userInfo.substring(0, colon), Charsets.UTF_8)
+    val password = java.net.URLDecoder.decode(userInfo.substring(colon + 1), Charsets.UTF_8)
+    val name = uri.path.orEmpty().trimStart('/').substringBefore('/').substringBefore('?')
+    if (name.isEmpty()) return null
+    val port = if (uri.port == -1) 5432 else uri.port
+    val query = if (uri.rawQuery.isNullOrBlank()) "" else "?${uri.rawQuery}"
+    return Triple("jdbc:postgresql://$host:$port/$name$query", user, password)
 }
 
 class ApiException(val status: HttpStatusCode, message: String) : Exception(message)

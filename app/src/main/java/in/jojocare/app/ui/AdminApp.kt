@@ -1,5 +1,6 @@
 package `in`.jojocare.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,6 +59,9 @@ fun AdminApp() {
     val scope = rememberCoroutineScope()
     var screen by remember { mutableStateOf("home") }
     var selected by remember { mutableStateOf<String?>(null) }
+    BackHandler(selected != null || screen != "home") {
+        if (selected != null) selected = null else screen = "home"
+    }
     val items = listOf(
         "home" to "Dashboard", "clients" to "Clients", "employees" to "Caregivers", "attendance" to "Attendance",
         "bookings" to "Bookings", "services" to "Services", "payroll" to "Payroll", "leaves" to "Leave",
@@ -521,6 +525,7 @@ private fun TicketAdmin(padding: androidx.compose.foundation.layout.PaddingValue
     val scope = rememberCoroutineScope()
     var reply by remember { mutableStateOf("") }
     var open by remember { mutableStateOf<String?>(null) }
+    BackHandler(open != null) { open = null }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp)) {
         Load(key = "tickets", loader = { app.repo.adminTickets() }) { items, _ ->
             items.forEach { Line(it.subject, it.status) { open = it.id } }

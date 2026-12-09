@@ -14,3 +14,5 @@ services:
         value: /tmp/jojo-data
       - key: UPLOAD_DIR
         value: /tmp/jojo-data/uploads
+      - key: DATABASE_URL
+        sync: false
