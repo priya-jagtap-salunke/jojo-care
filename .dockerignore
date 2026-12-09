@@ -1,0 +1,9 @@
+.git
+.gradle
+.kotlin
+.idea
+app
+backend/build
+backend/data
+*.apk
+*.md

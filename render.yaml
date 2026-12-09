@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: jojo-care-api
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: APP_ENV
+        value: development
+      - key: DEV_RETURN_OTP
+        value: "true"
+      - key: DATA_DIR
+        value: /tmp/jojo-data
+      - key: UPLOAD_DIR
+        value: /tmp/jojo-data/uploads

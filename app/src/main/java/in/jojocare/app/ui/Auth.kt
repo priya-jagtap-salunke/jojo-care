@@ -40,13 +40,12 @@ fun AuthApp() {
         "register" -> RegisterScreen(onBack = { screen = "client" })
         "reset" -> ResetScreen(onBack = { screen = "client" })
         "employee" -> EmployeeOtp(onBack = { screen = "landing" })
-        "server" -> ServerScreen(onBack = { screen = "landing" })
-        else -> Landing(onAdmin = { screen = "admin" }, onClient = { screen = "client" }, onEmployee = { screen = "employee" }, onServer = { screen = "server" })
+        else -> Landing(onAdmin = { screen = "admin" }, onClient = { screen = "client" }, onEmployee = { screen = "employee" })
     }
 }
 
 @Composable
-private fun Landing(onAdmin: () -> Unit, onClient: () -> Unit, onEmployee: () -> Unit, onServer: () -> Unit) {
+private fun Landing(onAdmin: () -> Unit, onClient: () -> Unit, onEmployee: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         JojoLogo()
         Text("Hire care with confidence", style = MaterialTheme.typography.headlineMedium)
@@ -67,7 +66,6 @@ private fun Landing(onAdmin: () -> Unit, onClient: () -> Unit, onEmployee: () ->
         Button(onClick = onClient, modifier = Modifier.fillMaxWidth()) { Text("I'm a parent") }
         OutlinedButton(onClick = onEmployee, modifier = Modifier.fillMaxWidth()) { Text("I'm a caregiver") }
         TextButton(onClick = onAdmin) { Text("Admin") }
-        TextButton(onClick = onServer) { Text("Server address") }
     }
 }
 
@@ -228,27 +226,3 @@ private fun EmployeeOtp(onBack: () -> Unit) {
     }
 }
 
-@Composable
-private fun ServerScreen(onBack: () -> Unit) {
-    val app = LocalApp.current
-    val scope = rememberCoroutineScope()
-    var url by remember { mutableStateOf(app.session.baseUrl.value) }
-    var message by remember { mutableStateOf("Emulator default is http://10.0.2.2:8080. On a phone, use your computer's LAN address, for example http://192.168.1.20:8080.") }
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Server", style = MaterialTheme.typography.headlineMedium)
-        Field("API address", url, { url = it })
-        Button(onClick = {
-            scope.launch {
-                app.session.setBaseUrl(url)
-                message = try {
-                    app.repo.health()
-                    "Connected to JOJO CARE."
-                } catch (e: Exception) {
-                    e.message ?: "The server did not respond."
-                }
-            }
-        }) { Text("Save and test") }
-        Text(message)
-        TextButton(onClick = onBack) { Text("Back") }
-    }
-}
