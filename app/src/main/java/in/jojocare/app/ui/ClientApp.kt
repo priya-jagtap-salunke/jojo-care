@@ -3,6 +3,7 @@ package `in`.jojocare.app.ui
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,7 +49,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
+import `in`.jojocare.app.R
 import `in`.jojocare.app.util.awaitTask
 import `in`.jojocare.app.data.BabyWrite
 import `in`.jojocare.app.data.BookingWrite
@@ -128,7 +132,7 @@ private fun ClientHome(padding: PaddingValues, onOpen: (ServiceDto) -> Unit, onA
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             JojoLogo(compact = true)
             Text("Hello, ${data.profile.fullName.substringBefore(' ')}", style = MaterialTheme.typography.headlineMedium)
-            Text("Professionally trained & verified", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            JojoCityHero()
             val booking = data.booking
             if (booking != null) {
                 SoftCard(lifted = true) {
@@ -666,22 +670,24 @@ fun PasswordChange() {
 private data class PublicCare(val title: String, val subtitle: String)
 
 private val PublicCareCards = listOf(
+    PublicCare("Daily Japa Care", "रोजची बाळंतपण सेवा · 1–1.5 hrs daily home visit"),
+    PublicCare("Full Day Japa Care", "दिवसभराची बाळंतपण सेवा · 8–10 hrs/day"),
+    PublicCare("Japa Nanny", "बाळंतपण सेविका · 24-hour care"),
     PublicCare("24hrs Nanny", "Live-in - 24x7 care"),
     PublicCare("Day Nanny", "6-12hrs/day"),
     PublicCare("Instant Nanny", "On Demand support"),
-    PublicCare("Japa Nanny", "Post Natal Care"),
     PublicCare("Governess", "Engagement expert | English Speaking"),
 )
 
 private val ParentFaq = listOf(
-    "How does JOJO work?" to "Tell us what kind of childcare support your family needs. We help you find caregivers who fit your requirements, support you through the selection process and stay involved after you start the engagement.\n\nJOJO manages the caregiver payment, provides ongoing support and helps with replacement when required.",
-    "How do I choose the right caregiver for my family?" to "Start with your child's age, your daily routine and the kind of support you need.\n\nYou can choose from Day Nanny, 24×7 Nanny, Japa Nanny, Governess and Instant Nanny services. If you are unsure, we can help you understand which option would work best for your family.",
-    "Are JOJO caregivers verified?" to "Most caregivers on JOJO are pre-vetted before they are introduced to families.\n\nFor caregivers who require additional verification, JOJO follows its standard background verification process after the caregiver is selected.",
-    "Can I speak to a caregiver before selecting her?" to "Yes. We want you to feel comfortable with the person caring for your child.\n\nYou can speak to the caregiver, understand her experience and discuss your family's routine before deciding whether you want to go ahead.",
-    "Can I reject a caregiver if I don't feel comfortable?" to "Yes. You should feel comfortable with the caregiver looking after your child.\n\nIf someone does not feel right for your family, tell us. We will help you understand the next step.",
-    "What happens after I select a caregiver?" to "JOJO completes the required onboarding and verification steps, helps you start the engagement and remains available after the caregiver joins.\n\nYou do not have to figure everything out on your own.",
-    "What happens if my caregiver doesn't work out?" to "Tell us as soon as you see a problem. We will first understand what has happened and help you work through it.\n\nWhere replacement support applies, JOJO will help you find another suitable caregiver.",
-    "How does pricing work?" to "The price is shown on the plan before you send the request. You pay JOJO. JOJO pays the caregiver, so you do not need to pay the caregiver separately.",
+    "How does Jojo work?" to "Tell us the kind of care you need. We share caregiver profiles, you speak with the person you like on a video call, and care starts at home only after you confirm.",
+    "How do I choose the right caregiver for my family?" to "Start with the service that matches your days and nights. On the video call, ask how they handle feeding, sleep, and hygiene. Choose the person you would be comfortable leaving your baby with. If none feel right, we share other profiles.",
+    "Are Jojo caregivers verified?" to "We check identity and background before a caregiver is introduced to a family, and we train them for newborn care and for looking after a new mother. We are a new local service. We will tell you what has been checked.",
+    "Can I speak to a caregiver before selecting her?" to "Yes. A video call is part of hiring, before you decide.",
+    "Can I reject a caregiver if I don't feel comfortable?" to "Yes. You do not have to hire someone after the call. Tell us what did not feel right and we will share other profiles.",
+    "What happens after I select a caregiver?" to "We confirm the start date, the hours, and what the caregiver will help with. You will know who is coming and when. Care begins only after that confirmation.",
+    "What happens if my caregiver doesn't work out?" to "Tell us. We will follow up ourselves and, when the caregiver cannot continue, help arrange a replacement. We are a small new team, and that follow-up stays with us.",
+    "How does pricing work?" to "Each service has its own rate. What you pay depends on the hours and the kind of care. We confirm the amount before you hire, and we do not add a fee afterwards that we did not tell you about. You pay JOJO. JOJO pays the caregiver.",
 )
 
 @Composable
@@ -704,35 +710,75 @@ private val HomeCream = Color(0xFFFCEEE1)
 private val HomeCardShadow = Color(0x2608005F)
 
 private fun homeTitle(service: ServiceDto) = when (service.id) {
+    "svc-japa-daily" -> "Daily Japa Care"
+    "svc-japa-full" -> "Full Day Japa Care"
+    "svc-japa" -> "Japa Nanny"
     "svc-live-in" -> "24hrs Nanny"
     "svc-day" -> "Day Nanny"
     "svc-instant" -> "Instant Nanny"
-    "svc-japa" -> "Japa Nanny"
     "svc-governess" -> "Governess"
     else -> service.name
 }
 
+private fun homeArt(service: ServiceDto): Int? = when (service.id) {
+    "svc-japa", "svc-japa-daily", "svc-japa-full" -> R.drawable.jojo_japa
+    "svc-live-in" -> R.drawable.jojo_24hrs
+    "svc-day" -> R.drawable.jojo_day
+    "svc-instant" -> R.drawable.jojo_instant
+    "svc-governess" -> R.drawable.jojo_governess
+    else -> null
+}
+
+@Composable
+fun JojoCityHero() {
+    val context = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Hire a trusted nanny in Chhatrapati Sambhajinagar", style = MaterialTheme.typography.headlineMedium)
+        Text("Where Motherhood Meets Tender Care", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+        TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:+917972962917"))) }) {
+            Text("📞  Call us now  +91 7972962917")
+        }
+        Image(
+            painterResource(R.drawable.jojo_hero),
+            contentDescription = "A Jojo caregiver sitting with a baby",
+            modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(24.dp)),
+            contentScale = ContentScale.Crop,
+        )
+    }
+}
+
 @Composable
 private fun HomeCareBoard(services: List<ServiceDto>, onOpen: (ServiceDto) -> Unit) {
-    val featuredIds = listOf("svc-live-in", "svc-day", "svc-instant", "svc-japa")
+    val japaIds = listOf("svc-japa-daily", "svc-japa-full", "svc-japa")
+    val nannyIds = listOf("svc-live-in", "svc-day", "svc-instant")
     val byId = services.associateBy { it.id }
-    val featured = featuredIds.mapNotNull { byId[it] }
+    val known = (japaIds + nannyIds + listOf("svc-governess")).toSet()
     val governess = byId["svc-governess"]
-    val extras = services.filter { it.id !in featuredIds && it.id != "svc-governess" }
+    val extras = services.filter { it.id !in known }
     Column(Modifier.fillMaxWidth().padding(horizontal = (-16).dp)) {
         Column(Modifier.fillMaxWidth().background(HomeCream).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Choose your Care", color = HomeInk, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
-            (featured + extras).chunked(2).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { service ->
-                        HomeRectCard(service, Modifier.weight(1f)) { onOpen(service) }
-                    }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
+            HomeCareRows("🍼  Japa Care", japaIds.mapNotNull { byId[it] }, onOpen)
+            HomeCareRows("🏠  On Demand Managed Nanny", nannyIds.mapNotNull { byId[it] } + extras, onOpen)
             governess?.let { service -> HomeGovernessCard(service) { onOpen(service) } }
         }
         governess?.let { service -> HomeGovernessBand(priceLine(service)) { onOpen(service) } }
+    }
+}
+
+@Composable
+private fun HomeCareRows(label: String, services: List<ServiceDto>, onOpen: (ServiceDto) -> Unit) {
+    if (services.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        services.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { service ->
+                    HomeRectCard(service, Modifier.weight(1f)) { onOpen(service) }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
     }
 }
 
@@ -758,7 +804,7 @@ private fun HomeRectCard(service: ServiceDto, modifier: Modifier, onClick: () ->
                 Text(careSubtitle(service), color = HomeLilac, fontWeight = FontWeight.Bold, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 priceLine(service)?.let { Text(it, color = HomePrice, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, maxLines = 1) }
             }
-            CareGlyph(homeTitle(service), Modifier.size(48.dp))
+            HomeServicePhoto(service, Modifier.size(48.dp))
         }
     }
 }
@@ -789,8 +835,18 @@ private fun HomeGovernessCard(service: ServiceDto, onClick: () -> Unit) {
                 Text(careSubtitle(service), color = HomeLilac, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                 priceLine(service)?.let { Text(it, color = HomePrice, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp) }
             }
-            GovernessMarks()
+            HomeServicePhoto(service, Modifier.size(72.dp))
         }
+    }
+}
+
+@Composable
+private fun HomeServicePhoto(service: ServiceDto, modifier: Modifier) {
+    val art = homeArt(service)
+    if (art == null) {
+        CareGlyph(homeTitle(service), modifier)
+    } else {
+        Image(painterResource(art), contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit)
     }
 }
 
@@ -821,10 +877,10 @@ private fun HomeGovernessBand(price: String?, onHire: () -> Unit) {
                     .background(Color(0xFFFADD55))
                     .padding(horizontal = 16.dp, vertical = 6.dp),
             )
-            GovernessMarks()
-            Text("Screen free Engagement Expert", color = Color.White, fontWeight = FontWeight.Bold)
-            Text("Top rated extensively trained", color = Color.White)
-            Text("English Speaking Professional", color = Color.White)
+            Image(painterResource(R.drawable.jojo_governess), contentDescription = null, modifier = Modifier.size(96.dp), contentScale = ContentScale.Fit)
+            Text("🗣️  English Speaking Professional", color = Color.White, fontWeight = FontWeight.Bold)
+            Text("🎨  Screen-free Engagement Expert", color = Color.White)
+            Text("✈️  Travels with the Family", color = Color.White)
             Button(onClick = onHire, modifier = Modifier.fillMaxWidth()) { Text("Hire a nanny") }
         }
     }
@@ -840,7 +896,16 @@ private fun CareChoiceCard(title: String, subtitle: String, price: String?, prem
                 Text(subtitle, color = MaterialTheme.colorScheme.primary)
                 if (!price.isNullOrBlank()) Text(price, color = PriceGreen, style = MaterialTheme.typography.titleMedium)
             }
-            if (premium) GovernessMarks() else CareGlyph(title, Modifier.size(72.dp))
+            val art = when {
+                title.contains("Japa", ignoreCase = true) -> R.drawable.jojo_japa
+                title.contains("24", ignoreCase = true) -> R.drawable.jojo_24hrs
+                title.contains("Instant", ignoreCase = true) -> R.drawable.jojo_instant
+                title.contains("Day", ignoreCase = true) -> R.drawable.jojo_day
+                title.contains("Governess", ignoreCase = true) -> R.drawable.jojo_governess
+                else -> null
+            }
+            if (art == null) CareGlyph(title, Modifier.size(72.dp))
+            else Image(painterResource(art), contentDescription = null, modifier = Modifier.size(72.dp), contentScale = ContentScale.Fit)
         }
     }
 }
@@ -855,9 +920,9 @@ private fun GovernessPitch(price: String?, onHire: () -> Unit) {
         if (!price.isNullOrBlank()) Text(price, color = PriceGreen, style = MaterialTheme.typography.titleMedium)
         Text("What they do?", style = MaterialTheme.typography.titleMedium)
         GovernessMarks()
-        Text("Screen free Engagement Expert")
-        Text("Top rated extensively trained")
-        Text("English Speaking Professional")
+        Text("🗣️  English Speaking Professional")
+        Text("🎨  Screen-free Engagement Expert")
+        Text("✈️  Travels with the Family")
         Button(onClick = onHire, modifier = Modifier.fillMaxWidth()) { Text("Hire a nanny") }
     }
 }
@@ -866,7 +931,7 @@ private fun GovernessPitch(price: String?, onHire: () -> Unit) {
 private fun HireWithConfidence() {
     Text("Everything you need", style = MaterialTheme.typography.headlineSmall)
     Text("to hire with Confidence", style = MaterialTheme.typography.headlineSmall)
-    Text("Every JOJO nanny is background verified, professionally trained, and backed by dedicated support — so you can hire without second-guessing.")
+    Text("Every Jojo caregiver is background verified, professionally trained, and backed by dedicated support, so you can hire with confidence.")
     listOf("Background Verified", "Dedicated Support", "Replacement Support", "Professionally Trained").forEach { item ->
         SoftCard { Text(item, style = MaterialTheme.typography.titleMedium) }
     }
@@ -902,10 +967,12 @@ private fun ContractBrief() {
 }
 
 private fun careSubtitle(service: ServiceDto) = when (service.id) {
+    "svc-japa-daily" -> "रोजची बाळंतपण सेवा · 1–1.5 hrs"
+    "svc-japa-full" -> "दिवसभराची बाळंतपण सेवा · 8–10 hrs/day"
+    "svc-japa" -> "बाळंतपण सेविका · 24-hour care"
     "svc-live-in" -> "Live-in - 24x7 care"
     "svc-day" -> "6-12hrs/day"
     "svc-instant" -> "On Demand support"
-    "svc-japa" -> "Post Natal Care"
     "svc-governess" -> "Engagement expert | English Speaking"
     else -> service.durationLabel
 }

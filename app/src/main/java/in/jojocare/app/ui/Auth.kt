@@ -50,8 +50,7 @@ fun AuthApp() {
 private fun Landing(onAdmin: () -> Unit, onClient: () -> Unit, onEmployee: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         JojoLogo()
-        Text("Hire a trusted nanny", style = MaterialTheme.typography.headlineMedium)
-        Text("Professionally trained & verified", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        JojoCityHero()
         Button(onClick = onClient, modifier = Modifier.fillMaxWidth()) { Text("Hire a nanny") }
         ParentMarketing(onHire = onClient)
         OutlinedButton(onClick = onEmployee, modifier = Modifier.fillMaxWidth()) { Text("I'm a caregiver") }

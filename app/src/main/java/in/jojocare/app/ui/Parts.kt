@@ -285,10 +285,10 @@ fun HowItWorks(modifier: Modifier = Modifier) {
         Text("Hire with confidence", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
         ServiceStickers()
         listOf(
-            "1. Choose a Service" to "Select Day Nanny, 24x7 Nanny, Japa, or another caregiving service.",
-            "2. Select Profiles" to "Browse handpicked caregiver profiles matched to your preferences.",
-            "3. Talk to Your Nanny" to "Meet your shortlisted caregiver over a video call before making your choice.",
-            "4. Your Nanny Starts" to "Once you confirm, your nanny starts on the scheduled date.",
+            "1. Choose a Service" to "Pick the kind of care you need.",
+            "2. Select Profiles" to "Review caregiver profiles that match.",
+            "3. Talk to Your Nanny (video call)" to "Meet them on a video call before you decide.",
+            "4. Your Nanny Starts" to "Care begins at home once you confirm.",
         ).forEach { (title, detail) ->
             SoftCard(lifted = true) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
