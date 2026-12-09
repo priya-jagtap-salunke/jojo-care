@@ -67,7 +67,23 @@ private fun jdbcFromDatabaseUrl(raw: String): Triple<String, String, String>? {
     val host = hostPort.substringBefore(':')
     val port = hostPort.substringAfter(':', "5432").substringBefore('/')
     if (host.isBlank() || port.toIntOrNull() == null) return null
-    return Triple("jdbc:postgresql://$host:$port/$name$jdbcQuery", user, password)
+    return Triple(jdbcUrlForHost(host, port, name, jdbcQuery), user, password)
+}
+
+private fun jdbcUrlForHost(host: String, port: String, name: String, jdbcQuery: String): String {
+    val params = linkedMapOf<String, String>()
+    jdbcQuery.removePrefix("?").split('&').filter { it.isNotBlank() }.forEach { part ->
+        val key = part.substringBefore('=')
+        if (key.isNotBlank()) params[key] = part.substringAfter('=', "")
+    }
+    if (host.endsWith(".supabase.com") || host.endsWith(".supabase.co")) {
+        params.putIfAbsent("sslmode", "require")
+        if (host.contains("pooler.supabase.com")) params.putIfAbsent("prepareThreshold", "0")
+    }
+    val query = if (params.isEmpty()) "" else params.entries.joinToString("&", prefix = "?") { (key, value) ->
+        if (value.isEmpty()) key else "$key=$value"
+    }
+    return "jdbc:postgresql://$host:$port/$name$query"
 }
 
 class ApiException(val status: HttpStatusCode, message: String) : Exception(message)
