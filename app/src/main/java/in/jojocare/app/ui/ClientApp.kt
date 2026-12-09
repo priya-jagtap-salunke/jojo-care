@@ -54,11 +54,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.android.gms.location.LocationServices
@@ -773,6 +775,16 @@ fun JojoCityHero() {
     }
 }
 
+private fun Modifier.bleedHorizontal(amount: Dp): Modifier = layout { measurable, constraints ->
+    val extra = amount.roundToPx()
+    val widened = if (constraints.hasBoundedWidth) constraints.maxWidth + extra * 2 else constraints.maxWidth
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = widened))
+    val width = if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width
+    layout(width, placeable.height) {
+        placeable.placeRelative(-extra, 0)
+    }
+}
+
 @Composable
 private fun HomeCareBoard(services: List<ServiceDto>, onOpen: (ServiceDto) -> Unit) {
     val featuredIds = listOf("svc-day", "svc-live-in", "svc-instant", "svc-japa")
@@ -780,7 +792,7 @@ private fun HomeCareBoard(services: List<ServiceDto>, onOpen: (ServiceDto) -> Un
     val featured = featuredIds.mapNotNull { byId[it] }
     val governess = byId["svc-governess"]
     val extras = services.filter { it.id !in featuredIds && it.id != "svc-governess" }
-    Column(Modifier.fillMaxWidth().padding(horizontal = (-16).dp)) {
+    Column(Modifier.fillMaxWidth().bleedHorizontal(16.dp)) {
         Column(Modifier.fillMaxWidth().background(HomeCream).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Choose your Nanny", color = HomeInk, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
             HomeCareRows(featured + extras + listOfNotNull(governess), onOpen)
